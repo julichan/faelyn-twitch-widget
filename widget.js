@@ -1,0 +1,1988 @@
+(() => {
+  "use strict";
+
+  const cfg = window.FAELYN_WIDGET_CONFIG || {};
+  const channel = String(cfg.channel || "").toLowerCase().replace(/^#/, "").trim();
+  const RAW_PREFIX = String(cfg.commandPrefix ?? "!f-").trim().toLowerCase();
+  const BAD_PREFIX = /^[/.]/.test(RAW_PREFIX);
+  const PREFIX = !RAW_PREFIX || BAD_PREFIX ? "!f-" : RAW_PREFIX;
+  const STORE_KEY = "faelyn-widget:" + channel;
+  const AUTH_KEY = "faelyn-widget-auth:" + channel;
+  const params = new URLSearchParams(location.search);
+  const PLAYGROUND = params.has("playground");
+  const DEMO = params.has("demo") || PLAYGROUND;
+  const PLAY_KEY = "faelyn-widget:playground";
+  const MIN_MINUTES = PLAYGROUND ? 0.1 : 1;
+  const EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
+
+  const LANGS = window.FAELYN_WIDGET_LANG || {};
+  const P = (lang) => LANGS[lang] || LANGS.en;
+
+  function validLangs(list) {
+    const arr = Array.isArray(list) ? list : String(list || "").split(/[\s,]+/);
+    const out = [...new Set(arr.map((l) => String(l).toLowerCase().trim()))].filter((l) => LANGS[l]);
+    return out.length ? out : ["en"];
+  }
+
+  const cfgLangs = validLangs(cfg.languages ?? cfg.language);
+  const cv = cfg.views || {};
+  const cfgViews = { tasks: !!cv.tasks, challenges: !!cv.challenges, requests: !!cv.requests, thanks: !!cv.thanks, chat: !!cv.chat };
+  const cfgGroup = cv.groupChallengesBy === "user" ? "user" : "challenge";
+  const cfgSig = JSON.stringify([cfgLangs, cfg.checkmark !== false, !!cfg.strikethrough, cfgViews, cfgGroup]);
+  let state = load();
+  if (state.cfgSig !== cfgSig || !Array.isArray(state.langs)) {
+    state.langs = cfgLangs;
+    state.check = cfg.checkmark !== false;
+    state.strike = !!cfg.strikethrough;
+    state.views = { ...cfgViews };
+    state.groupBy = cfgGroup;
+    state.cfgSig = cfgSig;
+  }
+  state.langs = validLangs(state.langs);
+  state.views ||= { ...cfgViews };
+  state.requests ||= [];
+  state.inbox ||= [];
+  state.seenUsers ||= [];
+  state.presets ||= {};
+  const liveSig = JSON.stringify([cfg.whoCanUse, (cfg.fun || {}).whoCanUse, (cfg.fun || {}).displaySeconds, (cfg.fun || {}).soundMinUsers,
+    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed]);
+  if (state.liveSig !== liveSig) {
+    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed"]) delete state[k];
+    state.liveSig = liveSig;
+  }
+  const WHO = ["everyone", "subs", "vips", "mods"];
+  const whoArg = (v) => (v === "all" ? "everyone" : WHO.includes(v) ? v : null);
+  state.groupBy ||= cfgGroup;
+  state.challenges ||= [];
+  if (state.titleCfg !== (cfg.title || "")) {
+    state.title = null;
+    state.titleCfg = cfg.title || "";
+  }
+
+  const TASK_CMDS = new Set(["task", "done", "undo", "edit", "remove", "mytasks", "cleanup"]);
+  const VIEWER_CHALLENGE_CMDS = new Set(["challenges", "join", "leave", "points"]);
+  const userSort = (a, b) => (cfg.userOrder === "alpha" ? a.name.localeCompare(b.name) : a.order - b.order);
+  const challenges = window.FaelynWidgetChallenges({
+    getState: () => state,
+    changed: () => changed(),
+    P: (l) => P(l),
+    normArg: (w) => normArg(w),
+    ui: (k, v) => ui(k, v),
+    userByLogin: (l) => userByLogin(l),
+    chatCount: () => chatCount(),
+    userSort,
+    fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
+  });
+  const thanks = window.FaelynWidgetThanks({
+    getState: () => state,
+    changed: () => changed(),
+    normArg: (w) => normArg(w),
+    fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
+  });
+  const chatCfg = cfg.chatView || {};
+  const CHAT_IGNORE = new Set((chatCfg.ignoreUsers ?? ["nightbot", "streamelements", "streamlabs", "moobot", "fossabot"])
+    .map((x) => String(x).toLowerCase().replace(/^@/, "")));
+  const chatCount = () => Math.round(state.chatCount || clampNum(chatCfg.count, 1, 30, 8));
+  const chatView = window.FaelynWidgetChat({ count: chatCount, fixedNameColor: () => !!(cfg.colors && cfg.colors.userName) });
+  const sentIds = new Set();
+
+  function chatInput(msg, text) {
+    if (msg.panel || !text || text.startsWith("!") || sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
+    if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
+    chatView.add({ ...msg, text });
+    if (viewShown("chat")) render();
+  }
+
+  let liveStreamId = null;
+  let liveStartedAt = null;
+
+  async function pollStream() {
+    if (!auth.broadcasterId) return;
+    try {
+      const res = await helix("GET", "streams?user_id=" + auth.broadcasterId);
+      const live = res.data && res.data[0];
+      liveStreamId = (live && live.id) || null;
+      liveStartedAt = live && live.started_at ? Date.parse(live.started_at) : null;
+      if (thanks.setStream(liveStreamId)) changed();
+    } catch (e) {
+      console.warn("faelyn-widget: cannot read stream status", e);
+    }
+  }
+
+  const requests = window.FaelynWidgetRequests({
+    getState: () => state,
+    changed: () => changed(),
+    normArg: (w) => normArg(w),
+    ui: (k, v) => ui(k, v),
+    fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
+  });
+
+  const pc = cfg.pomodoro || {};
+  const clampNum = (v, lo, hi, dflt) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, n)) : dflt;
+  };
+  function defaultPomo() {
+    return {
+      enabled: !!pc.enabled,
+      phase: "idle",
+      cycle: 0,
+      cycles: Math.round(clampNum(pc.cycles, 1, 20, 4)),
+      focus: clampNum(pc.focusMinutes, 1, 180, 25),
+      brk: clampNum(pc.breakMinutes, 1, 60, 5),
+      auto: !!pc.autoContinue,
+      paused: false,
+      endsAt: 0,
+      remaining: 0,
+      lang: state.langs[0],
+    };
+  }
+  const VIEW_ORDER = ["tasks", "challenges", "requests", "thanks", "chat"];
+  const VIEW_LABELS = { tasks: "viewTasks", challenges: "viewChallenges", requests: "viewRequests", thanks: "viewThanks", chat: "viewChat" };
+  const VIEW_EMPTY = { tasks: "emptyList", challenges: "noChallenges", requests: "noRequests", thanks: "noThanks", chat: "noChat" };
+  const VIEW_ARGS = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat" };
+  const MAX_AREAS = 6;
+  const lc = cfg.layout || {};
+
+  function normSizes(sizes, n) {
+    const arr = Array.from({ length: n }, (_, i) => (Number(sizes && sizes[i]) > 0 ? Number(sizes[i]) : 1));
+    const total = arr.reduce((a, b) => a + b, 0);
+    return arr.map((x) => Math.round((x / total) * 1000) / 10);
+  }
+
+  function cfgLayout() {
+    const count = Math.round(clampNum(lc.areas, 1, MAX_AREAS, 1));
+    const assign = {};
+    for (const [v, k] of Object.entries(lc.assign || {})) {
+      if (VIEW_ORDER.includes(v) && Number.isInteger(Number(k)) && k >= 1 && k <= count) assign[v] = Number(k);
+    }
+    return { count, direction: lc.direction === "columns" ? "columns" : "rows", sizes: normSizes(lc.sizes, count), assign };
+  }
+
+  const layoutSig = JSON.stringify(lc);
+  if (state.layoutSig !== layoutSig || !state.layout) {
+    state.layout = cfgLayout();
+    state.layoutSig = layoutSig;
+  }
+
+  const pomoSig = JSON.stringify(pc);
+  if (state.pomoSig !== pomoSig || !state.pomo) {
+    state.pomo = defaultPomo();
+    state.pomoSig = pomoSig;
+  }
+
+  let shown = 0;
+  const displayLang = () => state.langs[shown % state.langs.length];
+  const ui = (key, vars) => fill(P(displayLang()).ui[key] || key, vars);
+
+  let panelActive = false;
+  const langPool = () => (panelActive ? [...new Set([...state.langs, ...Object.keys(LANGS)])] : state.langs);
+
+  function lookupCommand(word, userId) {
+    const hits = [];
+    for (const lang of langPool()) {
+      for (const [cmd, words] of Object.entries(P(lang).commands)) {
+        if (words.some((w) => w.toLowerCase() === word)) hits.push({ cmd, lang });
+      }
+    }
+    if (hits.length < 2) return hits[0] ? { ...hits[0], unique: true } : null;
+    const last = state.users[userId] && state.users[userId].lang;
+    return hits.find((h) => h.lang === last) || hits[0];
+  }
+
+  function normArg(w) {
+    const lw = String(w || "").toLowerCase();
+    for (const lang of langPool()) {
+      for (const [arg, words] of Object.entries(P(lang).args)) {
+        if (words.some((x) => x.toLowerCase() === lw)) return arg;
+      }
+    }
+    return lw;
+  }
+  const auth = { accessToken: "", refreshToken: "", userId: "", login: "", scopes: [], broadcasterId: "" };
+  const sendQueue = [];
+
+  function load() {
+    try {
+      const raw = PLAYGROUND ? sessionStorage.getItem(PLAY_KEY) : localStorage.getItem(STORE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { console.warn("faelyn-widget: cannot read storage", e); }
+    return { seq: 0, users: {} };
+  }
+
+  function save() {
+    if (DEMO && !PLAYGROUND) return;
+    try {
+      if (PLAYGROUND) sessionStorage.setItem(PLAY_KEY, JSON.stringify(state));
+      else localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+    catch (e) { console.warn("faelyn-widget: cannot write storage", e); }
+  }
+
+  function fill(t, vars) {
+    return t.replace(/\{(\w+)\}/g, (_, k) => (k === "p" ? PREFIX : vars && k in vars ? String(vars[k]) : ""));
+  }
+
+  const adminUsers = new Set((cfg.whoCanAdmin || []).map((u) => String(u).toLowerCase().replace(/^@/, "").trim()).filter(Boolean));
+
+  function roleOf(msg) {
+    const b = msg.badges;
+    const broadcaster = b.has("broadcaster") || (auth.broadcasterId && msg.userId === auth.broadcasterId);
+    const admin = !!broadcaster || adminUsers.has(msg.login);
+    const mod = admin || b.has("moderator");
+    const vip = mod || b.has("vip");
+    const sub = mod || b.has("subscriber") || b.has("founder");
+    return { broadcaster: !!broadcaster, admin, mod, vip, sub };
+  }
+
+  const allowedUsers = new Set((cfg.allowedUsers || []).map((u) => String(u).toLowerCase().replace(/^@/, "").trim()).filter(Boolean));
+
+  function canUse(role, login) {
+    if (role.mod || allowedUsers.has(login)) return true;
+    switch (state.whoCanUse || cfg.whoCanUse) {
+      case "mods": return role.mod;
+      case "vips": return role.vip;
+      case "subs": return role.sub;
+      default: return true;
+    }
+  }
+
+  function userByLogin(login) {
+    const found = Object.values(state.users).find((x) => x.login === login);
+    if (found) return found;
+    const id = "login:" + login;
+    return (state.users[id] = { id, login, name: login, color: "", tasks: [], order: ++state.seq });
+  }
+
+  function touchUser(msg, role) {
+    let u = state.users[msg.userId];
+    const placeholder = state.users["login:" + msg.login];
+    if (!u && placeholder) {
+      delete state.users[placeholder.id];
+      challenges.rekey(placeholder.id, msg.userId);
+      placeholder.id = msg.userId;
+      u = state.users[msg.userId] = placeholder;
+    }
+    if (!u) u = state.users[msg.userId] = { id: msg.userId, tasks: [], order: ++state.seq };
+    u.login = msg.login;
+    u.name = msg.name || msg.login;
+    u.color = msg.color || u.color || "";
+    u.lastSeen = Date.now();
+    return u;
+  }
+
+  function parseNumbers(arg, u) {
+    const a = arg.trim().toLowerCase();
+    if (normArg(a) === "all") return u.tasks.map((_, i) => i);
+    if (!a) return null;
+    const out = [];
+    for (const p of a.split(/[\s,]+/)) {
+      const n = parseInt(p, 10);
+      if (!Number.isInteger(n) || n < 1 || n > u.tasks.length) return [];
+      if (!out.includes(n - 1)) out.push(n - 1);
+    }
+    return out;
+  }
+
+  function listText(u, idxs) {
+    return idxs.map((i) => `${i + 1}. ${u.tasks[i].text}`).join(" | ");
+  }
+
+  async function handle(msg) {
+    const text = (msg.text || "").trim();
+    if (!msg.panel && msg.badges && thanks.markPresent(msg, liveStreamId)) changed();
+    chatInput(msg, text);
+    if (msg.badges) { mentionInput(msg, text); smileyInput(msg, text); trackMessage(msg, text); }
+    if (!text.toLowerCase().startsWith(PREFIX)) {
+      const u = state.users[msg.userId];
+      if (u) u.lastSeen = Date.now();
+      return;
+    }
+    const body = text.slice(PREFIX.length);
+    const sp = body.indexOf(" ");
+    const word = (sp < 0 ? body : body.slice(0, sp)).toLowerCase();
+    const arg = sp < 0 ? "" : body.slice(sp + 1).trim();
+    if (!word) return;
+    const found = lookupCommand(word, msg.userId);
+    if (!found) return;
+    if (!found.unique) {
+      const next = (arg.split(/\s+/)[0] || "").toLowerCase();
+      const hits = state.langs.filter((l) => Object.values(P(l).args).some((ws) => ws.some((w) => w.toLowerCase() === next)));
+      if (hits.length === 1) Object.assign(found, { lang: hits[0], unique: true });
+    }
+    if (msg.panel && !state.langs.includes(found.lang)) found.lang = state.langs[0];
+    const { cmd, lang } = found;
+
+    const role = roleOf(msg);
+    const reply = msg.panel ? () => {} : (key, vars) => queueReply(msg.id, fill(P(lang).messages[key] || key, vars));
+    reply.inLang = msg.panel ? () => {} : (l, key, vars) => queueReply(msg.id, fill(P(l).messages[key] || key, vars));
+    if (cmd === "request") {
+      const ru = touchUser(msg, role);
+      if (found.unique) ru.lang = lang;
+      const announce = (key, vars) => queueReply(null, fill(P(lang).messages[key] || key, vars));
+      return requests.handle({ arg, role, u: ru, reply, announce });
+    }
+    if (cmd === "help") return sendHelp(msg, role, lang);
+    if (cmd === "layout") return role.admin ? layoutCommand(arg, lang, reply) : undefined;
+    if (cmd === "preset") return role.admin ? presetCommand(arg, reply) : undefined;
+    if (cmd === "access") {
+      if (!role.admin) return;
+      const toks = arg.split(/\s+/).filter(Boolean).map(normArg);
+      const forReactions = toks[0] === "reactionsArg";
+      const who = whoArg(toks[forReactions ? 1 : 0] || "");
+      if (who) { state[forReactions ? "funWho" : "whoCanUse"] = who; changed(); }
+      const cur = forReactions ? state.funWho || fun.whoCanUse || "everyone" : state.whoCanUse || cfg.whoCanUse || "everyone";
+      return reply(forReactions ? "reactAccessState" : "accessState", { who: P(lang).ui["who_" + (WHO.includes(cur) ? cur : "everyone")] });
+    }
+    if (cmd === "background") {
+      if (!role.admin) return;
+      for (const tok of arg.split(/\s+/).filter(Boolean)) {
+        if (/^#?[0-9a-f]{3,8}$/i.test(tok) && parseHex(tok)) state.bgColor = tok.startsWith("#") ? tok : "#" + tok;
+        else if (Number.isFinite(Number(tok.replace(",", ".")))) {
+          let n = Number(tok.replace(",", "."));
+          if (n > 1) n /= 100;
+          state.bgOpacity = Math.min(1, Math.max(0, n));
+        }
+      }
+      applyTheme();
+      changed();
+      const op = typeof state.bgOpacity === "number" ? state.bgOpacity : (cfg.colors || {}).backgroundOpacity ?? 1;
+      return reply("bgState", { color: state.bgColor || (cfg.colors || {}).background || "#100e17", n: Math.round(op * 100) + "%" });
+    }
+    if (cmd === "scroll") {
+      if (!role.admin) return;
+      const n = parseInt(arg, 10);
+      if (n > 0) { state.scrollSpeed = Math.min(500, n); changed(); }
+      return reply("scrollState", { n: state.scrollSpeed || (cfg.scroll || {}).speed || 25 });
+    }
+    if (cmd === "inbox" && normArg(arg.split(/\s+/)[0] || "") === "questionsArg") {
+      if (!role.admin) return;
+      const v = normArg(arg.split(/\s+/)[1] || "");
+      state.inboxQuestions = v === "on" ? true : v === "off" ? false : !inboxQuestions();
+      changed();
+      return reply("inboxQuestionsState", { state: P(lang).args[inboxQuestions() ? "on" : "off"][0] });
+    }
+    if (cmd === "inbox" || cmd === "history") {
+      if (!role.admin) return;
+      const v = normArg(arg.split(/\s+/)[0] || "");
+      const key = cmd === "inbox" ? "inboxOn" : "historyOn";
+      const cur = cmd === "inbox" ? inboxOn() : historyOn();
+      state[key] = v === "on" ? true : v === "off" ? false : !cur;
+      if (cmd === "history" && !state.historyOn) history = [];
+      changed();
+      return reply(cmd === "inbox" ? "inboxState" : "historyState", { state: P(lang).args[(cmd === "inbox" ? inboxOn() : historyOn()) ? "on" : "off"][0] });
+    }
+    if (cmd === "thanks") return thanks.handle({ arg, role, u: touchUser(msg, role), reply });
+    if (FUN_SOUNDS[cmd]) return playFun(FUN_SOUNDS[cmd], role, msg);
+    if (cmd === "mentions") {
+      if (!role.mod) return;
+      const v = normArg(arg.split(/\s+/)[0] || "");
+      state.mentions = v === "on" ? true : v === "off" ? false : !mentionsOn();
+      changed();
+      return reply("mentionState", { state: P(lang).args[mentionsOn() ? "on" : "off"][0] });
+    }
+    if (cmd === "smileys") {
+      if (!role.mod) return;
+      const toks = arg.split(/\s+/).filter(Boolean);
+      const sub = normArg(toks[0] || "");
+      if (sub === "add" || sub === "remove" || sub === "clear" || sub === "list") {
+        let list = smileyList().slice();
+        const items = toks.slice(1).filter(Boolean);
+        if (sub === "add") for (const x of items) { if (!list.includes(x) && list.length < 100) list.push(x); }
+        if (sub === "remove") list = list.filter((x) => !items.includes(x));
+        if (sub === "clear") list = [];
+        if (sub !== "list") { state.smileyList = list; changed(); }
+        return reply("smileyListShow", { list: list.length ? list.join(" ") : P(lang).ui.smileyAll });
+      }
+      const v = sub;
+      const next = { on: "only", only: "only", off: "off", all: "any", any: "any" }[v];
+      if (next) { state.smileys = next; changed(); }
+      return reply("smileyState", { state: P(lang).ui["smiley_" + smileyMode()] });
+    }
+    if (cmd === "sounds" || cmd === "reactions") {
+      if (!role.mod) return;
+      const v = normArg(arg.split(/\s+/)[0] || "");
+      const num = Number((arg.split(/\s+/)[1] || "").replace(",", "."));
+      if (cmd === "reactions" && v === "duration") {
+        if (num > 0) { state.reactSeconds = Math.min(30, Math.max(1, num)); changed(); }
+        return reply("reactDuration", { n: state.reactSeconds ?? fun.displaySeconds ?? 5 });
+      }
+      if (cmd === "sounds" && v === "threshold") {
+        if (num > 0) { state.soundMinUsers = Math.min(50, Math.max(1, Math.round(num))); changed(); }
+        return reply("soundThreshold", { n: state.soundMinUsers ?? fun.soundMinUsers ?? 3 });
+      }
+      const key = cmd === "sounds" ? "funSound" : "funOn";
+      const cur = cmd === "sounds" ? funSound() : funOn();
+      state[key] = v === "on" ? true : v === "off" ? false : !cur;
+      changed();
+      const now = cmd === "sounds" ? funSound() : funOn();
+      return reply(cmd === "sounds" ? "funState" : "reactState", { state: P(lang).args[now ? "on" : "off"][0] });
+    }
+    if (!canUse(role, msg.login)) return cmd === "task" ? reply("notAllowed") : undefined;
+    if (!role.mod && TASK_CMDS.has(cmd) && !state.views.tasks) return;
+    if (!role.admin && VIEWER_CHALLENGE_CMDS.has(cmd) && !state.views.challenges) return;
+    const u = touchUser(msg, role);
+    if (found.unique) u.lang = lang;
+    if (challenges.commands.has(cmd)) return challenges.handle(cmd, { arg, role, u, reply, lang });
+
+    switch (cmd) {
+      case "task": {
+        const items = arg.split(";").map((s) => s.trim().slice(0, cfg.maxTaskLength || 80)).filter(Boolean);
+        if (!items.length) return;
+        const max = cfg.maxTasksPerUser || 5;
+        if (u.tasks.length + items.length > max) return reply("limit", { max });
+        const start = u.tasks.length;
+        for (const t of items) u.tasks.push({ text: t, done: false, at: Date.now() });
+        changed();
+        return reply("added", { list: listText(u, items.map((_, i) => start + i)) });
+      }
+      case "done":
+      case "undo": {
+        const want = cmd === "done";
+        let idxs = parseNumbers(arg, u);
+        if (idxs === null) {
+          const first = u.tasks.findIndex((t) => t.done !== want);
+          idxs = first < 0 ? [] : [first];
+        }
+        if (!idxs.length) return reply("notFound");
+        for (const i of idxs) u.tasks[i].done = want;
+        changed();
+        return reply(want ? "done" : "undone", { list: listText(u, idxs) });
+      }
+      case "edit": {
+        const m = arg.match(/^(\d+)\s+(.+)$/);
+        const i = m ? parseInt(m[1], 10) - 1 : -1;
+        if (!m || i < 0 || i >= u.tasks.length) return reply("notFound");
+        u.tasks[i].text = m[2].trim().slice(0, cfg.maxTaskLength || 80);
+        changed();
+        return reply("edited", { n: i + 1 });
+      }
+      case "remove": {
+        const idxs = parseNumbers(arg, u);
+        if (!idxs || !idxs.length) return reply("notFound");
+        const list = listText(u, idxs);
+        u.tasks = u.tasks.filter((_, i) => !idxs.includes(i));
+        changed();
+        return reply("removed", { list });
+      }
+      case "mytasks": {
+        if (!u.tasks.length) return reply("empty");
+        return reply("list", {
+          list: u.tasks.map((t, i) => `${i + 1}. ${t.done ? "✅ " : ""}${t.text}`).join(" | "),
+        });
+      }
+      case "cleanup": {
+        const opts = arg.split(/\s+/).filter(Boolean).map(normArg);
+        if (!role.mod || !opts.length) {
+          const before = u.tasks.length;
+          u.tasks = u.tasks.filter((t) => !t.done);
+          changed();
+          return reply("cleanedOwn", { count: before - u.tasks.length });
+        }
+        if (opts.includes("all")) {
+          let count = 0;
+          for (const x of Object.values(state.users)) {
+            const before = x.tasks.length;
+            x.tasks = x.tasks.filter((t) => !t.done);
+            count += before - x.tasks.length;
+          }
+          changed();
+          reply("cleanedAll", { count });
+        }
+        if (opts.includes("absent")) {
+          const count = await removeAbsent();
+          changed();
+          reply("cleanedAbsent", { count });
+        }
+        return;
+      }
+      case "clearuser": {
+        if (!role.mod) return;
+        const login = arg.replace(/^@/, "").toLowerCase().split(/\s+/)[0];
+        const target = Object.values(state.users).find((x) => x.login === login);
+        if (!target) return reply("clearedUser", { count: 0, name: login });
+        const count = target.tasks.length;
+        target.tasks = [];
+        changed();
+        return reply("clearedUser", { count, name: target.name });
+      }
+      case "resetall": {
+        if (!role.mod) return;
+        for (const x of Object.values(state.users)) x.tasks = [];
+        changed();
+        return reply("reset");
+      }
+      case "taskstyle": {
+        if (!role.mod) return;
+        const [what, val] = arg.split(/\s+/).map(normArg);
+        if (what !== "check" && what !== "strike") return;
+        state[what] = val === "on" ? true : val === "off" ? false : !state[what];
+        changed();
+        const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
+        return reply("style", { check: onOff(state.check), strike: onOff(state.strike) });
+      }
+      case "tasklang": {
+        if (!role.mod) return;
+        const wanted = arg.toLowerCase().split(/[\s,]+/).filter((l) => LANGS[l]);
+        if (!wanted.length) return;
+        state.langs = [...new Set(wanted)];
+        shown = 0;
+        changed();
+        return reply("lang", { list: state.langs.map((l) => P(l).name).join(", ") });
+      }
+      case "title": {
+        if (!role.admin) return;
+        const one = arg.split(/\s+/).filter(Boolean).length === 1 ? normArg(arg) : "";
+        if (!arg) return reply(customTitle() ? "titleShow" : "titleNone", { title: customTitle() });
+        if (one === "off") state.title = "";
+        else if (one === "reset") state.title = null;
+        else state.title = arg.slice(0, 60);
+        changed();
+        return reply(customTitle() ? "titleSet" : "titleNone", { title: customTitle() });
+      }
+      case "pomo": {
+        if (!role.admin) return;
+        return pomoCommand(arg, lang, reply);
+      }
+    }
+  }
+
+  const fun = cfg.fun || {};
+  const FUN_SOUNDS = { boo: "boo", laugh: "laugh", applause: "applause" };
+  let funUntil = 0;
+  const funOn = () => fun.enabled !== false && state.funOn !== false;
+
+  function funAllowed(role, login) {
+    if (role.mod || allowedUsers.has(login)) return true;
+    switch (state.funWho || fun.whoCanUse) {
+      case "mods": return false;
+      case "vips": return role.vip;
+      case "subs": return role.sub;
+      default: return true;
+    }
+  }
+
+  const REACT_EMOJI = { laugh: "😂", boo: "👻", applause: "👏" };
+  let reaction = null;
+  let reactionTimer = 0;
+  const funSound = () => fun.sound !== false && state.funSound !== false;
+
+  const reactQueue = [];
+
+  function queueReaction(type, display, user) {
+    const uid = user.userId || user.login;
+    const same = reaction && reaction.type === type ? reaction : reactQueue.find((r) => r.type === type);
+    let entry = same;
+    if (same) {
+      if (!same.users.has(uid)) {
+        same.users.add(uid);
+        if (same === reaction) renderTitle(false, true);
+      }
+    } else if (reactQueue.length < 10) {
+      entry = { type, ...display, name: user.name || user.login, color: user.color || "", users: new Set([uid]) };
+      reactQueue.push(entry);
+    }
+    if (!reaction) nextReaction();
+    return entry;
+  }
+
+  const SMILEY_MODES = ["only", "any", "off"];
+  const smileyMode = () => {
+    const m = state.smileys || fun.smileys || "only";
+    return SMILEY_MODES.includes(m) ? m : "only";
+  };
+  const segmenter = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  const graphemes = (t) => (segmenter ? [...segmenter.segment(t)].map((x) => x.segment) : Array.from(t));
+
+  const smileyList = () => (Array.isArray(state.smileyList) ? state.smileyList : (fun.smileyList || []).map((x) => String(x).trim()).filter(Boolean));
+  const smileyAllowed = (code) => {
+    const list = smileyList();
+    return !list.length || list.includes(code) || list.includes(code.replace(/\uFE0F/g, ""));
+  };
+
+  function findSmiley(msg, text, mode) {
+    const frags = Array.isArray(msg.fragments) && msg.fragments.length ? msg.fragments : [{ type: "text", text }];
+    let first = null;
+    let onlySmileys = true;
+    for (const f of frags) {
+      if (f.type === "emote" && f.emote && /^[\w-]+$/.test(String(f.emote.id))) {
+        if (!first && smileyAllowed(f.text || "")) first = { key: "e" + f.emote.id, display: { emoteId: String(f.emote.id), emoji: f.text || "" } };
+        continue;
+      }
+      if (f.type !== "text") { onlySmileys = false; continue; }
+      for (const g of graphemes(f.text || "")) {
+        if (!g.trim()) continue;
+        if (/\p{Extended_Pictographic}/u.test(g)) {
+          if (!first && smileyAllowed(g)) first = { key: "u" + g.replace(/\uFE0F/g, ""), display: { emoji: g } };
+        }
+        else onlySmileys = false;
+      }
+    }
+    if (!first || (mode === "only" && !onlySmileys)) return null;
+    return first;
+  }
+
+  function smileyInput(msg, text) {
+    const mode = smileyMode();
+    if (mode === "off" || !funOn() || msg.panel || !text || text.startsWith("!")) return;
+    if (sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
+    if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
+    if (!funAllowed(roleOf(msg), msg.login)) return;
+    const s = findSmiley(msg, text, mode);
+    if (s) queueReaction("smiley:" + s.key, s.display, msg);
+  }
+
+  const mentionsOn = () => fun.mentions !== false && state.mentions !== false;
+
+  function mentionsStreamer(msg, text) {
+    const names = [channel, String(channelName || "").toLowerCase()].filter(Boolean);
+    const frags = Array.isArray(msg.fragments) ? msg.fragments : [];
+    if (frags.some((f) => f.type === "mention" && f.mention &&
+      ((auth.broadcasterId && f.mention.user_id === auth.broadcasterId) || names.includes(String(f.mention.user_login || "").toLowerCase())))) return true;
+    const lower = text.toLowerCase();
+    return names.some((n) => new RegExp("(^|[^\\w@])@" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])").test(lower));
+  }
+
+  function mentionInput(msg, text) {
+    if (!mentionsOn() || !funOn() || msg.panel || !text || text.startsWith("!")) return;
+    if (sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
+    if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
+    if ((msg.badges && msg.badges.has("broadcaster")) || (auth.broadcasterId && msg.userId === auth.broadcasterId)) return;
+    if (mentionsStreamer(msg, text)) queueReaction("mention", { emoji: "📣" }, msg);
+  }
+
+  const ib = cfg.inbox || {};
+  const hc = cfg.history || {};
+  const HISTORY_MAX = Math.round(clampNum(hc.size ?? ib.historySize, 20, 1000, 200));
+  const inboxQuestions = () => (typeof state.inboxQuestions === "boolean" ? state.inboxQuestions : ib.questions === true);
+  const inboxOn = () => (typeof state.inboxOn === "boolean" ? state.inboxOn : ib.enabled === true);
+  const historyOn = () => (typeof state.historyOn === "boolean" ? state.historyOn : hc.enabled === true);
+  const INBOX_MAX = Math.round(clampNum(ib.keep, 10, 500, 100));
+  let history = [];
+  const seenChatters = new Set(state.seenUsers);
+  let seenDirty = false;
+
+  function trackMessage(msg, text) {
+    if (msg.panel || !text || sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
+    if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
+    const entry = { id: msg.id, at: Date.now(), userId: msg.userId, login: msg.login, name: msg.name || msg.login, color: msg.color || "", text: text.slice(0, 500) };
+    if (historyOn()) {
+      history.push(entry);
+      if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
+    }
+    if (!inboxOn()) return;
+    state.trackingSince ||= Date.now();
+    const isStreamer = (msg.badges && msg.badges.has("broadcaster")) || (auth.broadcasterId && msg.userId === auth.broadcasterId);
+    const firstTime = !seenChatters.has(msg.userId);
+    if (firstTime) {
+      seenChatters.add(msg.userId);
+      seenDirty = true;
+    }
+    if (isStreamer) {
+      if (seenDirty) { state.seenUsers = [...seenChatters].slice(-5000); seenDirty = false; save(); }
+      return;
+    }
+    const why = [];
+    if (mentionsStreamer(msg, text)) why.push("mention");
+    if (inboxQuestions() && !text.startsWith("!") && /[?？]\s*$/.test(text)) why.push("question");
+    const learnMs = PLAYGROUND || DEMO ? 0 : clampNum(ib.learnHours, 0.01, 720, 6) * 3600000;
+    if (firstTime && ib.newChatters !== false && Date.now() - state.trackingSince >= learnMs) why.push("new");
+    if (seenDirty) { state.seenUsers = [...seenChatters].slice(-5000); seenDirty = false; }
+    if (!why.length) { if (firstTime) save(); return; }
+    state.inbox.push({ ...entry, why, read: false });
+    if (state.inbox.length > INBOX_MAX) state.inbox = state.inbox.slice(-INBOX_MAX);
+    save();
+    schedulePanelState();
+  }
+
+  function forgetMessages(pred) {
+    const before = history.length + state.inbox.length;
+    history = history.filter((m) => !pred(m));
+    state.inbox = state.inbox.filter((m) => !pred(m));
+    if (history.length + state.inbox.length !== before) { save(); schedulePanelState(); }
+  }
+
+  function inboxAction(m) {
+    if (m.action === "read") state.inbox.forEach((x) => { if (x.id === m.id) x.read = !x.read; });
+    else if (m.action === "readall") state.inbox.forEach((x) => { x.read = true; });
+    else if (m.action === "clearread") state.inbox = state.inbox.filter((x) => !x.read);
+    else return;
+    save();
+    schedulePanelState();
+  }
+
+  function historyQuery(q) {
+    const words = String(q.text || "").toLowerCase().trim();
+    const user = String(q.user || "").toLowerCase().replace(/^@/, "").trim();
+    const out = history.filter((m) => (!words || m.text.toLowerCase().includes(words)) &&
+      (!user || m.login.includes(user) || m.name.toLowerCase().includes(user)));
+    return out.slice(-100);
+  }
+
+  function playFun(name, role, user) {
+    if (!funOn() || !funAllowed(role, user.login)) return;
+    const entry = queueReaction(name, { emoji: REACT_EMOJI[name] || "✨" }, user);
+    const minUsers = Math.max(1, Math.round(Number(state.soundMinUsers ?? fun.soundMinUsers ?? 3)));
+    if (!entry || entry.soundDone || entry.users.size < minUsers) return;
+    const now = Date.now();
+    const src = String((fun.sounds || {})[name] || "").trim();
+    if (now < funUntil || !src || !funSound() || typeof Audio === "undefined") return;
+    entry.soundDone = true;
+    funUntil = now + Math.max(0, Number(fun.cooldownSeconds ?? 10)) * 1000;
+    const a = new Audio(src);
+    a.volume = Math.min(1, Math.max(0, Number(fun.volume ?? 0.8)));
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch((e) => console.warn("faelyn-widget: sound blocked", src, e));
+  }
+
+  function nextReaction() {
+    reaction = reactQueue.shift() || null;
+    renderTitle(!!reaction);
+    clearTimeout(reactionTimer);
+    if (reaction) reactionTimer = setTimeout(nextReaction, Math.max(0.3, Number(state.reactSeconds ?? fun.displaySeconds ?? 5)) * 1000);
+  }
+
+  function sendHelp(msg, role, lang) {
+    const allowed = canUse(role, msg.login);
+    const m = P(lang).messages;
+    const sections = [m.helpIntro];
+    if (role.mod || (allowed && state.views.tasks)) sections.push(m.helpTasks);
+    if (role.admin || (allowed && state.views.challenges)) sections.push(m.helpChallenges);
+    sections.push(m.helpRequests);
+    if (state.views.thanks) sections.push(m.helpThanks);
+    if (funOn() && funAllowed(role, msg.login)) sections.push(m.helpFun);
+    if (role.mod) sections.push(m.helpMods);
+    if (role.admin) sections.push(m.helpAdmin, m.helpPomo);
+    const chunks = [];
+    for (const sec of sections.map((x) => fill(x, {}))) {
+      const last = chunks.length - 1;
+      if (last >= 0 && chunks[last].length + sec.length + 3 <= 480) chunks[last] += " | " + sec;
+      else chunks.push(sec);
+    }
+    for (const c of chunks) queueReply(msg.id, c);
+  }
+
+  function pomoPhaseMs(phase) {
+    const p = state.pomo;
+    return (phase === "focus" ? p.focus : p.brk) * 60000;
+  }
+
+  function pomoSetPhase(phase, startAt, run) {
+    const p = state.pomo;
+    p.phase = phase;
+    p.started = run;
+    const dur = pomoPhaseMs(phase);
+    if (run) { p.paused = false; p.endsAt = startAt + dur; }
+    else { p.paused = true; p.remaining = dur; }
+  }
+
+  const sounds = pc.sounds || {};
+  const soundQueue = [];
+  let soundBusy = false;
+
+  function pomoSound(event) {
+    if (!state.pomo.enabled) return;
+    const src = String(sounds[event] || (event === "sessionEnd" ? sounds.focusEnd : "") || "").trim();
+    if (!src || typeof Audio === "undefined") return;
+    soundQueue.push(src);
+    if (!soundBusy) nextSound();
+  }
+
+  function nextSound() {
+    const src = soundQueue.shift();
+    if (!src) { soundBusy = false; return; }
+    soundBusy = true;
+    const a = new Audio(src);
+    a.volume = Math.min(1, Math.max(0, Number(sounds.volume ?? 0.8)));
+    let finished = false;
+    const done = () => { if (!finished) { finished = true; nextSound(); } };
+    a.onended = done;
+    a.onerror = () => { console.warn("faelyn-widget: cannot play sound", src); done(); };
+    setTimeout(done, 15000);
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch((e) => { console.warn("faelyn-widget: sound blocked", src, e); done(); });
+  }
+
+  function pomoRemaining(now) {
+    const p = state.pomo;
+    if (p.phase === "idle") return p.focus * 60000;
+    if (p.phase === "done") return 0;
+    return p.paused ? p.remaining : Math.max(0, p.endsAt - now);
+  }
+
+  function fmtTime(ms) {
+    const s = Math.ceil(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${String(m).padStart(2, "0")}:${sec}`;
+  }
+
+  function pomoText(lang) {
+    const p = state.pomo;
+    const t = P(lang).ui;
+    if (p.phase === "done") return `✅ ${t.pomoDone} · ${p.cycles}/${p.cycles}`;
+    const label = p.phase === "break" ? `☕ ${t.pomoBreak}` : p.phase === "focus" ? `🍅 ${t.pomoFocus}` : `🍅 ${t.pomoReady}`;
+    const pause = p.paused && p.phase !== "idle" ? " ⏸" : "";
+    return `${label} ${fmtTime(pomoRemaining(Date.now()))}${pause} · ${p.phase === "idle" ? 0 : p.cycle}/${p.cycles}`;
+  }
+
+  function pomoAnnounce(key) {
+    const p = state.pomo;
+    if (pc.announce === false || !p.enabled) return;
+    queueReply(null, fill(P(p.lang).messages[key] || key, { focus: p.focus, brk: p.brk, cycle: p.cycle, cycles: p.cycles }));
+  }
+
+  function pomoTick() {
+    const p = state.pomo;
+    const now = Date.now();
+    let moved = false;
+    while ((p.phase === "focus" || p.phase === "break") && !p.paused && now >= p.endsAt) {
+      const endedAt = p.endsAt;
+      const fresh = now - endedAt < 5000;
+      if (p.phase === "focus") {
+        if (p.cycle >= p.cycles) {
+          p.phase = "done";
+          if (fresh) { pomoAnnounce("pomoDone"); pomoSound("sessionEnd"); }
+        } else {
+          pomoSetPhase("break", endedAt, p.auto);
+          if (fresh) {
+            pomoAnnounce(p.auto ? "pomoBreak" : "pomoBreakReady");
+            pomoSound("focusEnd");
+            if (p.auto) pomoSound("breakStart");
+          }
+        }
+      } else {
+        p.cycle++;
+        pomoSetPhase("focus", endedAt, p.auto);
+        if (fresh) {
+          pomoAnnounce(p.auto ? "pomoFocus" : "pomoFocusReady");
+          pomoSound("breakEnd");
+          if (p.auto) pomoSound("focusStart");
+        }
+      }
+      moved = true;
+    }
+    if (moved) { save(); schedulePanelState(); }
+    renderTitle();
+  }
+
+  function pomoCommand(arg, cmdLang, baseReply) {
+    const p = state.pomo;
+    const now = Date.now();
+    const parts = arg.split(/\s+/).filter(Boolean);
+    const sub = parts.length ? normArg(parts[0]) : "";
+    const raw = (parts[0] || "").toLowerCase();
+    const matching = state.langs.filter((l) => Object.values(P(l).args).some((ws) => ws.some((w) => w.toLowerCase() === raw)));
+    const lang = matching.length === 1 && !panelActive ? matching[0] : state.langs.includes(p.lang) ? p.lang : state.langs.includes(cmdLang) ? cmdLang : state.langs[0];
+    const reply = (key, vars) => baseReply.inLang(lang, key, vars);
+    const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
+    p.lang = lang;
+    switch (sub) {
+      case "":
+        return reply("pomoStatus", { status: pomoText(lang) });
+      case "on":
+      case "off":
+        p.enabled = sub === "on";
+        changed();
+        return reply(p.enabled ? "pomoOn" : "pomoOff");
+      case "start": {
+        const [f, b, c] = parts.slice(1);
+        p.focus = clampNum(f, MIN_MINUTES, 180, p.focus);
+        p.brk = clampNum(b, MIN_MINUTES, 60, p.brk);
+        p.cycles = Math.round(clampNum(c, 1, 20, p.cycles));
+        p.enabled = true;
+        p.cycle = 1;
+        pomoSetPhase("focus", now, true);
+        changed();
+        pomoSound("focusStart");
+        return reply("pomoStarted", { focus: p.focus, brk: p.brk, cycles: p.cycles });
+      }
+      case "pause":
+        if ((p.phase !== "focus" && p.phase !== "break") || p.paused) return;
+        p.remaining = Math.max(0, p.endsAt - now);
+        p.paused = true;
+        changed();
+        return reply("pomoPaused");
+      case "resume":
+        if ((p.phase !== "focus" && p.phase !== "break") || !p.paused) return;
+        p.endsAt = now + p.remaining;
+        p.paused = false;
+        if (!p.started) {
+          p.started = true;
+          pomoSound(p.phase === "focus" ? "focusStart" : "breakStart");
+        }
+        changed();
+        return reply("pomoResumed");
+      case "skip":
+        if (p.phase !== "focus" && p.phase !== "break") return;
+        p.paused = false;
+        p.endsAt = now;
+        pomoTick();
+        return changed();
+      case "stop":
+        Object.assign(p, { phase: "idle", cycle: 0, paused: false });
+        changed();
+        return reply("pomoStopped");
+      case "auto": {
+        const v = parts[1] ? normArg(parts[1]) : "";
+        p.auto = v === "on" ? true : v === "off" ? false : !p.auto;
+        changed();
+        return reply("pomoAuto", { state: onOff(p.auto) });
+      }
+      case "cycles": {
+        p.cycles = Math.round(clampNum(parts[1], Math.max(1, p.cycle), 20, p.cycles));
+        changed();
+        return reply("pomoCycles", { cycles: p.cycles });
+      }
+    }
+  }
+
+  async function removeAbsent() {
+    const present = await fetchChatters();
+    const cutoff = Date.now() - (cfg.absentAfterMinutes || 30) * 60000;
+    let count = 0;
+    for (const x of Object.values(state.users)) {
+      if (!x.tasks.length) continue;
+      const recent = (x.lastSeen || 0) >= cutoff;
+      const inChat = present ? present.has(x.login) : false;
+      if (!recent && !inChat) {
+        count += x.tasks.length;
+        x.tasks = [];
+      }
+    }
+    return count;
+  }
+
+  let refreshing = null;
+  function refreshAccess() {
+    if (!refreshing) {
+      refreshing = (async () => {
+        const r = await fetch("https://id.twitch.tv/oauth2/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: cfg.clientId, grant_type: "refresh_token", refresh_token: auth.refreshToken }),
+        });
+        if (!r.ok) {
+          const err = new Error("token refresh failed: " + r.status);
+          err.fatal = r.status === 400 || r.status === 401;
+          throw err;
+        }
+        const t = await r.json();
+        auth.accessToken = t.access_token;
+        auth.refreshToken = t.refresh_token;
+        storeAuth();
+        const v = await (await fetch("https://id.twitch.tv/oauth2/validate", {
+          headers: { Authorization: "OAuth " + auth.accessToken },
+        })).json();
+        auth.userId = v.user_id;
+        auth.login = v.login;
+        auth.scopes = v.scopes || [];
+        setTimeout(() => refreshAccess().catch(authFailed), Math.max(60, (t.expires_in || 3600) - 300) * 1000);
+      })().finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+
+  function storeAuth() {
+    try {
+      localStorage.setItem(AUTH_KEY, JSON.stringify({ seed: cfg.refreshToken, current: auth.refreshToken }));
+    } catch (e) { console.warn("faelyn-widget: cannot store token", e); }
+  }
+
+  function initialRefreshToken() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
+      if (saved && saved.seed === cfg.refreshToken && saved.current) return saved.current;
+    } catch (e) { console.warn("faelyn-widget: cannot read token", e); }
+    return cfg.refreshToken;
+  }
+
+  function authFailed(e) {
+    console.error(e);
+    if (e && e.fatal) {
+      setStatus("loginExpired");
+      return;
+    }
+    setStatus("retrying");
+    setTimeout(() => refreshAccess().then(() => setStatus("")).catch(authFailed), 30000);
+  }
+
+  async function helix(method, path, body, retried) {
+    const r = await fetch("https://api.twitch.tv/helix/" + path, {
+      method,
+      headers: {
+        Authorization: "Bearer " + auth.accessToken,
+        "Client-Id": cfg.clientId,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 401 && !retried) {
+      await refreshAccess();
+      return helix(method, path, body, true);
+    }
+    if (!r.ok) throw new Error(`helix ${method} ${path} -> ${r.status} ${await r.text()}`);
+    return r.status === 204 ? null : r.json();
+  }
+
+  async function fetchChatters() {
+    if (!auth.accessToken || !auth.scopes.includes("moderator:read:chatters")) return null;
+    try {
+      const set = new Set();
+      let cursor = "";
+      do {
+        const res = await helix("GET",
+          `chat/chatters?broadcaster_id=${auth.broadcasterId}&moderator_id=${auth.userId}&first=1000` +
+          (cursor ? "&after=" + encodeURIComponent(cursor) : ""));
+        for (const c of res.data) set.add(c.user_login.toLowerCase());
+        cursor = res.pagination && res.pagination.cursor;
+      } while (cursor);
+      return set;
+    } catch (e) {
+      console.warn("faelyn-widget: chatter list unavailable (is the bot a moderator?), using inactivity only", e);
+      return null;
+    }
+  }
+
+  function queueReply(parentId, text) {
+    if (PLAYGROUND) return window.parent.postMessage({ fw: "reply", text, threaded: !!parentId }, "*");
+    if (DEMO) return console.log("[reply]", text);
+    if (!cfg.replies || !auth.accessToken) return;
+    let t = text.replace(/[\r\n]+/g, " ").trim();
+    if (/^[/.]/.test(t)) t = "▸ " + t;
+    if (t.length > 490) t = t.slice(0, 487) + "...";
+    sendQueue.push(parentId ? { message: t, reply_parent_message_id: parentId } : { message: t });
+  }
+
+  setInterval(async () => {
+    const m = sendQueue.shift();
+    if (!m) return;
+    try {
+      const res = await helix("POST", "chat/messages", {
+        broadcaster_id: auth.broadcasterId, sender_id: auth.userId, ...m,
+      });
+      const d = res && res.data && res.data[0];
+      if (d && !d.is_sent) console.warn("faelyn-widget: reply dropped", d.drop_reason);
+      if (d && d.message_id) {
+        sentIds.add(d.message_id);
+        if (sentIds.size > 200) sentIds.delete(sentIds.values().next().value);
+      }
+    } catch (e) { console.warn("faelyn-widget: reply failed", e); }
+  }, 1600);
+
+  const seen = new Set();
+  let socket = null;
+  let watchdog = 0;
+  let keepaliveMs = 40000;
+  let retry = 1000;
+
+  function openSocket(url, isHandover) {
+    const ws = new WebSocket(url);
+    ws.onmessage = (ev) => onSocketMessage(ws, JSON.parse(ev.data), isHandover);
+    ws.onclose = () => {
+      if (ws !== socket) return;
+      clearTimeout(watchdog);
+      setStatus("reconnecting");
+      setTimeout(() => { socket = openSocket(EVENTSUB_URL, false); }, retry);
+      retry = Math.min(retry * 2, 60000);
+    };
+    return ws;
+  }
+
+  function armWatchdog(ws) {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => { if (ws === socket) ws.close(); }, keepaliveMs);
+  }
+
+  async function onSocketMessage(ws, m, isHandover) {
+    const type = m.metadata && m.metadata.message_type;
+    if (type === "session_welcome") {
+      const old = socket;
+      socket = ws;
+      keepaliveMs = ((m.payload.session.keepalive_timeout_seconds || 30) + 10) * 1000;
+      armWatchdog(ws);
+      if (isHandover) {
+        if (old && old !== ws) old.close();
+        return;
+      }
+      try {
+        await helix("POST", "eventsub/subscriptions", {
+          type: "channel.chat.message",
+          version: "1",
+          condition: { broadcaster_user_id: auth.broadcasterId, user_id: auth.userId },
+          transport: { method: "websocket", session_id: m.payload.session.id },
+        });
+        for (const type of ["channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear"]) {
+          helix("POST", "eventsub/subscriptions", {
+            type, version: "1",
+            condition: { broadcaster_user_id: auth.broadcasterId, user_id: auth.userId },
+            transport: { method: "websocket", session_id: m.payload.session.id },
+          }).catch((err) => console.warn("faelyn-widget: cannot follow chat moderation", type, err));
+        }
+        retry = 1000;
+        setStatus("");
+      } catch (e) {
+        console.error(e);
+        setStatus("subscribeFailed", { error: e.message });
+      }
+      return;
+    }
+    if (ws !== socket) return;
+    armWatchdog(ws);
+    if (type === "session_reconnect") {
+      openSocket(m.payload.session.reconnect_url, true);
+    } else if (type === "revocation") {
+      setStatus("revoked", { status: m.payload.subscription.status });
+    } else if (type === "notification" && m.payload.subscription.type !== "channel.chat.message") {
+      const ev = m.payload.event || {};
+      const t = m.payload.subscription.type;
+      if (t === "channel.chat.message_delete") forgetMessages((x) => x.id === ev.message_id);
+      else if (t === "channel.chat.clear_user_messages") forgetMessages((x) => x.userId === ev.target_user_id);
+      else if (t === "channel.chat.clear") forgetMessages(() => true);
+      const hit = t === "channel.chat.message_delete" ? chatView.removeMessage(ev.message_id)
+        : t === "channel.chat.clear_user_messages" ? chatView.removeUser(ev.target_user_id)
+        : t === "channel.chat.clear" ? chatView.clear() : false;
+      if (hit && viewShown("chat")) render();
+    } else if (type === "notification" && m.payload.subscription.type === "channel.chat.message") {
+      const id = m.metadata.message_id;
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (seen.size > 500) seen.delete(seen.values().next().value);
+      const e = m.payload.event;
+      if (e.source_broadcaster_user_id && e.source_broadcaster_user_id !== e.broadcaster_user_id) return;
+      handle({
+        id: e.message_id,
+        userId: e.chatter_user_id,
+        login: (e.chatter_user_login || "").toLowerCase(),
+        name: e.chatter_user_name,
+        color: e.color,
+        badges: new Set((e.badges || []).map((b) => b.set_id)),
+        text: e.message && e.message.text,
+        fragments: e.message && e.message.fragments,
+      }).catch((err) => console.error(err));
+    }
+  }
+
+  const COLOR_VARS = {
+    title: "--title", titleLine: "--title-line", userName: "--user", number: "--number", text: "--text",
+    doneText: "--done-text", secondary: "--secondary", checkbox: "--checkbox", done: "--done", checkmark: "--checkmark",
+    challenge: "--challenge", points: "--points",
+  };
+
+  function parseHex(hex) {
+    const m = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(String(hex || "").trim());
+    if (!m) return null;
+    let h = m[1];
+    if (h.length <= 4) h = [...h].map((c) => c + c).join("");
+    const n = (i) => parseInt(h.slice(i, i + 2), 16);
+    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
+  }
+
+  function applyTheme() {
+    const c = cfg.colors || {};
+    const root = document.documentElement.style;
+    const bad = [];
+    for (const [key, cssVar] of Object.entries(COLOR_VARS)) {
+      if (!c[key]) continue;
+      const p = parseHex(c[key]);
+      if (!p) { bad.push(key); continue; }
+      root.setProperty(cssVar, `rgba(${p.r}, ${p.g}, ${p.b}, ${p.a})`);
+    }
+    if (c.background || c.backgroundOpacity !== undefined || state.bgColor || typeof state.bgOpacity === "number") {
+      const p = parseHex(state.bgColor || c.background || "#100e17");
+      const op = Number(typeof state.bgOpacity === "number" ? state.bgOpacity : c.backgroundOpacity ?? 1);
+      if (!p) bad.push("background");
+      else if (!(op >= 0 && op <= 1)) bad.push("backgroundOpacity");
+      else root.setProperty("--bg", `rgba(${p.r}, ${p.g}, ${p.b}, ${+(p.a * op).toFixed(3)})`);
+    }
+    if (bad.length) configWarnings.push({ key: "badColors", vars: { keys: bad.join(", ") } });
+
+    const gf = (cfg.googleFonts || []).filter((f) => /^[\w ]+$/.test(f));
+    if (gf.length && document.head) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?" +
+        gf.map((f) => "family=" + encodeURIComponent(f) + ":wght@400;700").join("&") + "&display=swap";
+      document.head.append(link);
+    }
+    const FONT_VARS = { title: "title", userName: "user", task: "task", pomodoro: "pomo" };
+    for (const [key, v] of Object.entries(FONT_VARS)) {
+      const f = (cfg.fonts || {})[key] || {};
+      if (f.family && /^[\w ,"'-]+$/.test(f.family)) {
+        const fam = /[,"']/.test(f.family) ? f.family : `"${f.family}"`;
+        root.setProperty(`--${v}-font`, `${fam}, "Segoe UI", "Noto Sans", system-ui, sans-serif`);
+      }
+      if (f.size) {
+        const size = typeof f.size === "number" || /^\d+(\.\d+)?$/.test(f.size) ? f.size + "px" : String(f.size);
+        if (/^\d+(\.\d+)?(px|em|rem|pt|%)$/.test(size)) root.setProperty(`--${v}-size`, size);
+      }
+    }
+  }
+
+  let statusTimer = 0;
+  let statusMsg = null;
+  function setStatus(key, vars, ms) {
+    statusMsg = key ? { key, vars } : null;
+    renderStatus();
+    clearTimeout(statusTimer);
+    if (key && ms) statusTimer = setTimeout(() => { statusMsg = null; renderStatus(); }, ms);
+  }
+
+  const configWarnings = [];
+
+  function renderStatus() {
+    const el = document.getElementById("status");
+    const msgs = statusMsg ? [statusMsg] : configWarnings;
+    el.textContent = msgs.map((m) => ui(m.key, m.vars)).join(" · ");
+    el.hidden = !msgs.length;
+  }
+
+  const customTitle = () => String(state.title ?? cfg.title ?? "").trim();
+
+  let channelName = "";
+
+  function defaultTitle() {
+    const lang = displayLang();
+    let line = (channelName || channel || "") + " · 🕒 " + new Date().toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    if (liveStartedAt) line += " · 🔴 " + fmtTime(Date.now() - liveStartedAt);
+    return line;
+  }
+
+  function fitTitle(h) {
+    if (typeof getComputedStyle === "undefined") return;
+    h.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(h).fontSize) || 18;
+    while (size > 10 && h.scrollWidth > h.clientWidth + 1) {
+      size -= 1;
+      h.style.fontSize = size + "px";
+    }
+  }
+
+  function renderTitle(pop, countChanged) {
+    const h = document.getElementById("title");
+    h.classList.toggle("reacting", !!reaction);
+    if (reaction) {
+      const extra = reaction.users.size - 1;
+      if (pop || countChanged || h.dataset.r !== reaction.name + reaction.emoji) {
+        h.replaceChildren();
+        let e;
+        if (reaction.emoteId) {
+          e = document.createElement("img");
+          e.className = "remote";
+          e.alt = reaction.emoji;
+          e.src = `https://static-cdn.jtvnw.net/emoticons/v2/${reaction.emoteId}/default/dark/2.0`;
+        } else {
+          e = document.createElement("span");
+          e.className = "remoji";
+          e.textContent = reaction.emoji + " ";
+        }
+        const n = document.createElement("span");
+        n.textContent = reaction.name;
+        if (reaction.color && !(cfg.colors && cfg.colors.userName)) n.style.color = reaction.color;
+        h.append(e, n);
+        if (extra > 0) {
+          const x = document.createElement("span");
+          x.className = "rplus";
+          x.textContent = "+" + extra;
+          if (countChanged) x.classList.add("bump");
+          h.append(x);
+        }
+        h.dataset.r = reaction.name + reaction.emoji;
+        if (pop && h.classList) { h.classList.remove("pop"); void h.offsetWidth; h.classList.add("pop"); }
+      }
+    } else {
+      const custom = customTitle();
+      const text = custom || defaultTitle();
+      const wasReaction = !!h.dataset.r;
+      h.dataset.r = "";
+      h.classList.toggle("fit", !custom);
+      if (wasReaction || h.textContent !== text) {
+        h.textContent = text;
+        if (!custom) fitTitle(h);
+      }
+    }
+    h.hidden = false;
+    const pe = document.getElementById("pomo");
+    const ptext = state.pomo.enabled ? pomoText(displayLang()) : "";
+    if (pe.textContent !== ptext) pe.textContent = ptext;
+    pe.hidden = !ptext;
+    pe.dataset.phase = ptext ? state.pomo.phase : "";
+  }
+
+  function renderLabels() {
+    const lang = displayLang();
+    document.documentElement.lang = lang;
+    renderTitle();
+    renderAreaTexts();
+  }
+
+  function startLanguageRotation() {
+    const ms = Math.max(1, Number(cfg.languageSwitchSeconds) || 3) * 1000;
+    const panel = document.getElementById("panel");
+    setInterval(() => {
+      if (state.langs.length < 2) {
+        if (shown !== 0) { shown = 0; renderLabels(); renderStatus(); }
+        return;
+      }
+      panel.classList.add("switching");
+      setTimeout(() => {
+        shown = (shown + 1) % state.langs.length;
+        renderLabels();
+        renderStatus();
+        panel.classList.remove("switching");
+      }, 250);
+    }, ms);
+  }
+
+  function changed() {
+    save();
+    render();
+    schedulePanelState();
+  }
+
+  let bridge = null;
+  let panelTimer = 0;
+
+  function schedulePanelState() {
+    if (!bridge && !PLAYGROUND) return;
+    clearTimeout(panelTimer);
+    panelTimer = setTimeout(() => {
+      const st = panelState();
+      if (bridge) bridge.send({ kind: "state", state: st });
+      if (PLAYGROUND) window.parent.postMessage({ fw: "state", state: st }, "*");
+    }, 150);
+  }
+
+  function panelState() {
+    const users = state.users;
+    const nameOf = (id, fallback) => (users[id] && users[id].name) || fallback || "?";
+    const taskUsers = Object.values(users).filter((u) => u.tasks.length);
+    return {
+      prefix: PREFIX,
+      langs: state.langs,
+      views: state.views,
+      groupBy: state.groupBy,
+      title: customTitle(),
+      titleFromConfig: state.title == null,
+      check: state.check,
+      strike: state.strike,
+      fun: fun.enabled !== false,
+      funOn: funOn(),
+      funSound: funSound(),
+      smileys: smileyMode(),
+      mentions: mentionsOn(),
+      inbox: state.inbox,
+      inboxOn: inboxOn(),
+      historyOn: historyOn(),
+      presets: state.presets,
+      inboxOptions: { questions: inboxQuestions(), newChatters: ib.newChatters !== false, ping: ib.ping !== false },
+      pomo: { ...state.pomo, now: Date.now() },
+      tasks: {
+        people: taskUsers.length,
+        open: taskUsers.reduce((n, u) => n + u.tasks.filter((t) => !t.done).length, 0),
+        done: taskUsers.reduce((n, u) => n + u.tasks.filter((t) => t.done).length, 0),
+      },
+      requests: state.requests.map((r, i) => ({ n: i + 1, text: r.text, name: nameOf(r.userId, r.name) })),
+      thanks: { ...thanks.summary(), live: !!liveStreamId },
+      chatCount: chatCount(),
+      layout: state.layout,
+      groups: areaGroups(),
+      challenges: state.challenges.map((c, i) => ({
+        n: i + 1, name: c.name, join: c.join, self: c.self,
+        people: Object.keys(c.scores).filter((id) => users[id])
+          .map((id) => ({ login: users[id].login, name: users[id].name, points: c.scores[id] }))
+          .sort((a, b) => b.points - a.points),
+      })),
+    };
+  }
+
+  function runPanelCommand(cmd) {
+    const text = String(cmd || "").trim();
+    if (!text) return;
+    panelActive = true;
+    try {
+      handle({
+        panel: true, id: null, userId: auth.broadcasterId || "panel:" + channel, login: channel, name: channel,
+        color: "", badges: new Set(["broadcaster"]), text: PREFIX + text,
+      }).catch((e) => console.error(e));
+    } finally {
+      panelActive = false;
+    }
+    schedulePanelState();
+  }
+
+  function startBridge() {
+    const o = cfg.obsWebSocket || {};
+    if (!o.enabled || DEMO || !window.FaelynObsBridge) return;
+    bridge = window.FaelynObsBridge({
+      url: o.url, password: o.password,
+      onReady: () => schedulePanelState(),
+      onStatus: (st) => { if (st === "badPassword") setStatus("obsBadPassword", {}, 20000); },
+      onMessage: (m) => {
+        if (m.kind === "hello") schedulePanelState();
+        else if (m.kind === "cmd") runPanelCommand(m.cmd);
+        else if (m.kind === "inbox") inboxAction(m);
+        else if (m.kind === "presetImport") bridge.send({ kind: "presetImported", reqId: m.reqId, result: presetImport(m.text) });
+        else if (m.kind === "history") bridge.send({ kind: "historyResult", reqId: m.reqId, items: historyQuery(m) });
+      },
+    });
+  }
+
+  const activeViews = () => VIEW_ORDER.filter((v) => state.views[v]);
+  const areas = [];
+  const viewShown = (v) => areas.some((a) => a.current === v && !a.el.hidden);
+
+  function areaGroups() {
+    const L = state.layout;
+    const groups = Array.from({ length: L.count }, () => []);
+    const free = [];
+    for (const v of activeViews()) {
+      const k = L.assign[v];
+      if (k >= 1 && k <= L.count) groups[k - 1].push(v);
+      else free.push(v);
+    }
+    for (const v of free) {
+      let best = 0;
+      for (let i = 1; i < groups.length; i++) if (groups[i].length < groups[best].length) best = i;
+      groups[best].push(v);
+    }
+    return groups;
+  }
+
+  function newScroll() {
+    return { pos: 0, dir: 1, pausedUntil: 0, shownAt: performance.now(), wentDown: false, signaled: false, toTop: true };
+  }
+
+  function areaAt(i) {
+    while (areas.length <= i) {
+      const k = areas.length;
+      let el;
+      if (k === 0) el = document.getElementById("area0");
+      else {
+        el = document.createElement("div");
+        el.className = "area";
+        for (const cls of ["viewlabel", "viewport"]) {
+          const d = document.createElement("div");
+          d.className = cls;
+          el.append(d);
+        }
+        const vp = el.children[1];
+        for (const cls of ["list", "empty"]) {
+          const d = document.createElement("div");
+          d.className = cls;
+          vp.append(d);
+        }
+        document.getElementById("views").append(el);
+      }
+      areas.push({
+        el, label: el.children[0], viewport: el.children[1], list: el.children[1].children[0], empty: el.children[1].children[1],
+        views: [], slot: 0, current: null, sc: newScroll(),
+      });
+    }
+    return areas[i];
+  }
+
+  function renderView(view, root) {
+    switch (view) {
+      case "tasks": return renderTasks(root);
+      case "challenges": return challenges.render(root);
+      case "requests": return requests.render(root);
+      case "thanks": return thanks.render(root);
+      case "chat": return chatView.render(root);
+      default: return 0;
+    }
+  }
+
+  function renderAreaTexts() {
+    const t = P(displayLang()).ui;
+    for (const a of areas) {
+      const label = a.current ? t[VIEW_LABELS[a.current]] : "";
+      if (a.label.textContent !== label) a.label.textContent = label;
+      a.label.hidden = !label;
+      a.empty.textContent = a.current ? fill(t[VIEW_EMPTY[a.current]], {}) : "";
+    }
+    requestAnimationFrame(fitLabels);
+  }
+
+  function fitLabels() {
+    for (const a of areas) {
+      const el = a.label;
+      if (el.hidden || typeof getComputedStyle === "undefined") continue;
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize) || 15;
+      while (size > 8 && el.scrollHeight > el.clientHeight + 1) {
+        size -= 1;
+        el.style.fontSize = size + "px";
+      }
+    }
+  }
+
+  function render() {
+    document.documentElement.dataset.check = state.check ? "on" : "off";
+    document.documentElement.dataset.strike = state.strike ? "on" : "off";
+    const groups = areaGroups();
+    const viewsEl = document.getElementById("views");
+    viewsEl.classList.toggle("columns", state.layout.direction === "columns");
+    let any = false;
+    groups.forEach((g, i) => {
+      const a = areaAt(i);
+      a.views = g;
+      if (a.slot >= g.length) a.slot = 0;
+      const view = g.length ? g[a.slot] : null;
+      if (view !== a.current) { a.current = view; a.sc.toTop = true; }
+      a.el.hidden = !view;
+      a.el.style.flex = `${state.layout.sizes[i] || 1} 1 0`;
+      a.list.replaceChildren();
+      const shown = view ? renderView(view, a.list) : 0;
+      a.list.dataset.view = view || "";
+      a.empty.hidden = shown > 0 || !view;
+      if (view) any = true;
+    });
+    for (let i = groups.length; i < areas.length; i++) {
+      Object.assign(areas[i], { views: [], current: null });
+      areas[i].el.hidden = true;
+    }
+    renderLabels();
+    viewsEl.hidden = !any;
+    document.getElementById("panel").classList.toggle("compact", !any);
+  }
+
+  function areaCycleDone(a) {
+    if (a.views.length < 2) return false;
+    setTimeout(() => switchArea(a), Math.max(0, Number(cfg.viewSwitchDelaySeconds ?? 1)) * 1000);
+    return true;
+  }
+
+  function switchArea(a) {
+    if (a.views.length < 2) { a.sc.signaled = false; return; }
+    a.el.classList.add("fading");
+    setTimeout(() => {
+      a.slot = (a.slot + 1) % a.views.length;
+      render();
+      a.el.classList.remove("fading");
+    }, 300);
+  }
+
+  const PRESET_MAX = 20;
+  const presetName = (s) => String(s || "").trim().slice(0, 30);
+
+  function snapshot() {
+    const p = state.pomo;
+    return JSON.parse(JSON.stringify({
+      views: state.views, groupBy: state.groupBy, layout: state.layout, title: state.title ?? null, langs: state.langs,
+      check: state.check, strike: state.strike, chatCount: state.chatCount || null,
+      pomo: { enabled: p.enabled, focus: p.focus, brk: p.brk, cycles: p.cycles, auto: p.auto },
+      funOn: state.funOn !== false, funSound: state.funSound !== false, smileys: state.smileys || null, mentions: state.mentions !== false,
+      inboxOn: inboxOn(), historyOn: historyOn(),
+      whoCanUse: state.whoCanUse || null, funWho: state.funWho || null, reactSeconds: state.reactSeconds ?? null,
+      soundMinUsers: state.soundMinUsers ?? null, smileyList: Array.isArray(state.smileyList) ? state.smileyList : null,
+      inboxQuestions: typeof state.inboxQuestions === "boolean" ? state.inboxQuestions : null,
+      bgColor: state.bgColor || null, bgOpacity: typeof state.bgOpacity === "number" ? state.bgOpacity : null, scrollSpeed: state.scrollSpeed || null,
+    }));
+  }
+
+  function applySnapshot(s) {
+    if (!s || typeof s !== "object") return false;
+    if (s.views && typeof s.views === "object") state.views = Object.fromEntries(VIEW_ORDER.map((v) => [v, !!s.views[v]]));
+    if (s.groupBy === "user" || s.groupBy === "challenge") state.groupBy = s.groupBy;
+    if (s.layout && Number.isInteger(s.layout.count)) {
+      const count = Math.max(1, Math.min(MAX_AREAS, s.layout.count));
+      const assign = {};
+      for (const [v, k] of Object.entries(s.layout.assign || {})) if (VIEW_ORDER.includes(v) && k >= 1 && k <= count) assign[v] = k;
+      state.layout = { count, direction: s.layout.direction === "columns" ? "columns" : "rows", sizes: normSizes(s.layout.sizes, count), assign };
+    }
+    if ("title" in s) state.title = s.title === null ? null : String(s.title).slice(0, 60);
+    if (Array.isArray(s.langs)) state.langs = validLangs(s.langs);
+    if (typeof s.check === "boolean") state.check = s.check;
+    if (typeof s.strike === "boolean") state.strike = s.strike;
+    if ("chatCount" in s) state.chatCount = s.chatCount ? Math.round(clampNum(s.chatCount, 1, 30, 8)) : null;
+    if (s.pomo && typeof s.pomo === "object") {
+      const p = state.pomo;
+      p.enabled = !!s.pomo.enabled;
+      p.focus = clampNum(s.pomo.focus, MIN_MINUTES, 180, p.focus);
+      p.brk = clampNum(s.pomo.brk, MIN_MINUTES, 60, p.brk);
+      p.cycles = Math.round(clampNum(s.pomo.cycles, 1, 20, p.cycles));
+      p.auto = !!s.pomo.auto;
+    }
+    if (typeof s.funOn === "boolean") state.funOn = s.funOn;
+    if (typeof s.funSound === "boolean") state.funSound = s.funSound;
+    if (s.smileys === null || ["only", "any", "off"].includes(s.smileys)) state.smileys = s.smileys;
+    if (typeof s.mentions === "boolean") state.mentions = s.mentions;
+    if (typeof s.inboxOn === "boolean") state.inboxOn = s.inboxOn;
+    if (typeof s.historyOn === "boolean") { state.historyOn = s.historyOn; if (!s.historyOn) history = []; }
+    if ("whoCanUse" in s) state.whoCanUse = WHO.includes(s.whoCanUse) ? s.whoCanUse : null;
+    if ("funWho" in s) state.funWho = WHO.includes(s.funWho) ? s.funWho : null;
+    if ("reactSeconds" in s) state.reactSeconds = s.reactSeconds ? clampNum(s.reactSeconds, 1, 30, 5) : null;
+    if ("soundMinUsers" in s) state.soundMinUsers = s.soundMinUsers ? Math.round(clampNum(s.soundMinUsers, 1, 50, 3)) : null;
+    if ("smileyList" in s) state.smileyList = Array.isArray(s.smileyList) ? s.smileyList.map(String).slice(0, 100) : null;
+    if ("inboxQuestions" in s) state.inboxQuestions = typeof s.inboxQuestions === "boolean" ? s.inboxQuestions : null;
+    if ("bgColor" in s) state.bgColor = s.bgColor && parseHex(s.bgColor) ? s.bgColor : null;
+    if ("bgOpacity" in s) state.bgOpacity = typeof s.bgOpacity === "number" ? Math.min(1, Math.max(0, s.bgOpacity)) : null;
+    if ("scrollSpeed" in s) state.scrollSpeed = s.scrollSpeed ? Math.round(clampNum(s.scrollSpeed, 1, 500, 25)) : null;
+    applyTheme();
+    return true;
+  }
+
+  function presetCommand(arg, reply) {
+    const tokens = arg.split(/\s+/).filter(Boolean);
+    const sub = tokens.length ? normArg(tokens[0]) : "list";
+    const name = presetName(tokens.slice(1).join(" "));
+    const names = Object.keys(state.presets);
+    if (sub === "list" || !tokens.length) return reply(names.length ? "presetList" : "presetNone", { list: names.join(", ") });
+    if (!name) return reply("presetUsage");
+    const key = names.find((n) => n.toLowerCase() === name.toLowerCase());
+    if (sub === "save") {
+      if (!key && names.length >= PRESET_MAX) return reply("presetFull", { max: PRESET_MAX });
+      if (key) delete state.presets[key];
+      state.presets[name] = { saved: Date.now(), settings: snapshot() };
+      changed();
+      return reply("presetSaved", { name });
+    }
+    if (!key) return reply("presetNotFound", { name });
+    if (sub === "load") {
+      applySnapshot(state.presets[key].settings);
+      changed();
+      return reply("presetLoaded", { name: key });
+    }
+    if (sub === "remove") {
+      delete state.presets[key];
+      changed();
+      return reply("presetDeleted", { name: key });
+    }
+  }
+
+  function presetImport(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return "invalid"; }
+    const incoming = data && data.faelynWidgetPresets && data.presets;
+    if (!incoming || typeof incoming !== "object") return "invalid";
+    let added = 0;
+    for (const [n, p] of Object.entries(incoming)) {
+      const name = presetName(n);
+      if (!name || !p || typeof p.settings !== "object") continue;
+      if (!state.presets[name] && Object.keys(state.presets).length >= PRESET_MAX) break;
+      state.presets[name] = { saved: Number(p.saved) || Date.now(), settings: p.settings };
+      added++;
+    }
+    changed();
+    return added;
+  }
+
+  function layoutText(lang) {
+    const L = state.layout;
+    const t = P(lang).ui;
+    const places = Object.entries(L.assign).map(([v, k]) => ` · ${t[VIEW_LABELS[v]]} → ${k}`).join("");
+    return { count: L.count, dir: t[L.direction === "columns" ? "dirColumns" : "dirRows"], sizes: L.sizes.join(" / "), places };
+  }
+
+  function layoutCommand(arg, lang, reply) {
+    const L = state.layout;
+    const tokens = arg.split(/\s+/).filter(Boolean);
+    const first = tokens.length ? normArg(tokens[0]) : "";
+    if (!tokens.length) return reply("layoutShow", layoutText(lang));
+    if (/^\d+$/.test(tokens[0]) && tokens.length === 1) {
+      L.count = Math.round(clampNum(tokens[0], 1, MAX_AREAS, L.count));
+      L.sizes = normSizes([], L.count);
+      for (const [v, k] of Object.entries(L.assign)) if (k > L.count) delete L.assign[v];
+    } else if (first === "rows" || first === "columns") {
+      L.direction = first;
+    } else if (first === "sizes") {
+      const nums = tokens.slice(1).map(Number);
+      if (nums.length !== L.count || !nums.every((x) => x > 0)) return reply("layoutSizesUsage", { count: L.count });
+      L.sizes = normSizes(nums, L.count);
+    } else if (first === "reset") {
+      state.layout = cfgLayout();
+    } else if (VIEW_ARGS[first]) {
+      const view = VIEW_ARGS[first];
+      const where = tokens[1] || "auto";
+      if (normArg(where) === "auto") delete L.assign[view];
+      else {
+        const k = parseInt(where, 10);
+        if (!(k >= 1 && k <= L.count)) return reply("layoutBadArea", { count: L.count });
+        L.assign[view] = k;
+      }
+    } else return;
+    changed();
+    return reply("layoutShow", layoutText(lang));
+  }
+
+  function renderTasks(root) {
+    const users = Object.values(state.users).filter((u) => u.tasks.length);
+    users.sort(userSort);
+    for (const u of users) {
+      const sec = document.createElement("section");
+      sec.className = "user";
+      const h = document.createElement("h2");
+      h.textContent = u.name;
+      if (u.color && !(cfg.colors && cfg.colors.userName)) h.style.color = u.color;
+      const counter = document.createElement("span");
+      counter.className = "count";
+      counter.textContent = `${u.tasks.filter((t) => t.done).length}/${u.tasks.length}`;
+      h.append(counter);
+      const ol = document.createElement("ol");
+      u.tasks.forEach((t, i) => {
+        const li = document.createElement("li");
+        if (t.done) li.className = "done";
+        const box = document.createElement("span");
+        box.className = "box";
+        const num = document.createElement("span");
+        num.className = "num";
+        num.textContent = i + 1 + ".";
+        const txt = document.createElement("span");
+        txt.className = "text";
+        txt.textContent = t.text;
+        li.append(box, num, txt);
+        ol.append(li);
+      });
+      sec.append(h, ol);
+      root.append(sec);
+    }
+    return users.length;
+  }
+
+  window.addEventListener("resize", () => requestAnimationFrame(() => {
+    fitLabels();
+    const h = document.getElementById("title");
+    if (h.classList.contains("fit")) fitTitle(h);
+  }));
+
+  function autoScroll() {
+    const s = cfg.scroll || {};
+    const speedNow = () => Math.max(1, Number(state.scrollSpeed || s.speed) || 25);
+    const pauseMs = Math.max(0, Number(s.pauseSeconds ?? 3)) * 1000;
+    const holdMs = Math.max(1, Number(cfg.viewHoldSeconds ?? 8)) * 1000;
+    if (DEMO && params.get("start") === "bottom") {
+      const a = areaAt(0);
+      a.viewport.scrollTop = a.viewport.scrollHeight;
+      Object.assign(a.sc, { pos: a.viewport.scrollTop || 1e6, dir: -1, toTop: false, pausedUntil: performance.now() + pauseMs });
+    }
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(now - last, 100) / 1000;
+      last = now;
+      for (const a of areas) {
+        if (a.el.hidden) continue;
+        const sc = a.sc;
+        const vp = a.viewport;
+        const max = vp.scrollHeight - vp.clientHeight;
+        if (sc.toTop) Object.assign(sc, { toTop: false, pos: 0, dir: 1, pausedUntil: now + pauseMs, shownAt: now, wentDown: false, signaled: false });
+        if (max <= 0) {
+          sc.pos = 0;
+          sc.dir = 1;
+          sc.wentDown = false;
+          if (!sc.signaled && now - sc.shownAt >= holdMs) {
+            sc.signaled = areaCycleDone(a);
+            if (!sc.signaled) sc.shownAt = now;
+          }
+        } else if (now >= sc.pausedUntil && !sc.signaled) {
+          sc.pos += sc.dir * speedNow() * dt;
+          if (sc.pos >= max) { sc.pos = max; sc.dir = -1; sc.wentDown = true; sc.pausedUntil = now + pauseMs; }
+          else if (sc.pos <= 0) {
+            sc.pos = 0;
+            sc.dir = 1;
+            sc.pausedUntil = now + pauseMs;
+            if (sc.wentDown && !sc.signaled) sc.signaled = areaCycleDone(a);
+            sc.wentDown = false;
+          }
+        }
+        sc.pos = Math.min(sc.pos, Math.max(0, max));
+        vp.scrollTop = sc.pos;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function onPlaygroundMessage(ev) {
+    const m = ev.data || {};
+    if (m.fw === "chat" && m.user) {
+      const u = m.user;
+      handle({ id: "pg" + Date.now() + Math.random(), userId: u.id, login: u.login, name: u.name, color: u.color || "",
+        badges: new Set(u.badges || []), text: String(m.text || "") }).catch((e) => console.error(e));
+    } else if (m.fw === "panel") {
+      runPanelCommand(m.cmd);
+    } else if (m.fw === "presetImport") {
+      window.parent.postMessage({ fw: "presetImported", reqId: m.reqId, result: presetImport(m.text) }, "*");
+    } else if (m.fw === "inbox") {
+      inboxAction(m);
+    } else if (m.fw === "history") {
+      window.parent.postMessage({ fw: "historyResult", reqId: m.reqId, items: historyQuery(m) }, "*");
+    } else if (m.fw === "newstream") {
+      liveStreamId = state.pgStream = "pg" + Date.now();
+      liveStartedAt = state.pgStarted = Date.now();
+      thanks.setStream(liveStreamId);
+      changed();
+    } else if (m.fw === "reset") {
+      sessionStorage.removeItem(PLAY_KEY);
+      location.reload();
+    }
+  }
+
+  function runDemo() {
+    const people = [
+      { userId: "1", login: "kalli_gator", name: "Kalli_gAtor", color: "#2ECC71", badges: new Set() },
+      { userId: "2", login: "julichan", name: "julichan", color: "#9146FF", badges: new Set(["moderator"]) },
+      { userId: "3", login: "mevdione", name: "Mevdione", color: "#FF7F50", badges: new Set(["subscriber"]) },
+      { userId: "4", login: "azalia958", name: "Azalia958", color: "#1E90FF", badges: new Set(["vip"]) },
+    ];
+    if (state.views.challenges) challenges.seedSample(people, state.langs[0]);
+    if (state.views.requests) requests.seedSample(people, state.langs[0]);
+    if (state.views.thanks) thanks.seedSample(people);
+    if (state.views.chat) chatView.seedSample(people, state.langs[0]);
+    render();
+    const lines = {
+      en: [
+        [0, "!task Finish the overlay; Answer emails"],
+        [1, "!task Study chapter 4"],
+        [2, "!task Laundry; Read 20 pages"],
+        [1, "!done"],
+        [0, "!done 1"],
+        [2, "!done 2"],
+        [1, "!task Practice guitar"],
+        [3, "!task Review flashcards; Write intro; Drink water"],
+        [3, "!done 3"],
+        [2, "!cleanup"],
+        [3, "!done 1"],
+        [0, "!task Reply to mods"],
+      ],
+      fr: [
+        [0, "!tache Finir l'overlay; Répondre aux mails"],
+        [1, "!tache Réviser le chapitre 4"],
+        [2, "!tache Lessive; Lire 20 pages"],
+        [1, "!fait"],
+        [0, "!fait 1"],
+        [2, "!fait 2"],
+        [1, "!tache Travailler la guitare"],
+        [3, "!tache Revoir les fiches; Écrire l'intro; Boire de l'eau"],
+        [3, "!fait 3"],
+        [2, "!nettoyer"],
+        [3, "!fait 1"],
+        [0, "!tache Répondre aux modos"],
+      ],
+    };
+    const langOf = (p) => {
+      const l = state.langs[p % state.langs.length];
+      return lines[l] ? l : "en";
+    };
+    let script = lines.en.map(([p], k) => lines[langOf(p)][k]);
+    if (params.has("long")) {
+      people.push({ userId: "5", login: "longname", name: "SuperLongUserNameWithoutAnySpaces_2026", color: "#F1C40F", badges: new Set() });
+      const fr = langOf(4) === "fr";
+      script.push(fr
+        ? [4, "!tache Écrire l'introduction de la dissertation d'histoire sur la révolution industrielle; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/un/tres/long/chemin/sans/espaces"]
+        : [4, "!task Write the introduction of the history essay about the industrial revolution; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/a/very/long/path/without/spaces"]);
+      script.push([4, fr ? "!fait 2" : "!done 2"]);
+    }
+    script = [...script.slice(0, 10), ...script.slice(12)];
+    if (state.views.challenges) {
+      people.push({ userId: "0", login: "host", name: "host", color: "", badges: new Set(["broadcaster"]) });
+      const host = people.length - 1;
+      script.push(
+        [host, "!points @azalia958 1 +3"],
+        [host, "!points @mevdione 2 +25"],
+        [host, "!points @kalli_gator 1 +30"],
+        [host, "!points @julichan 3 +4"],
+      );
+    }
+    let i = 0;
+    const timer = setInterval(() => {
+      if (i >= script.length) return clearInterval(timer);
+      const [p, text] = script[i++];
+      handle({ ...people[p], id: "demo" + i, text: text.replace(/^!/, PREFIX) });
+    }, 1500);
+  }
+
+  async function startTwitch() {
+    if (!cfg.clientId || !cfg.refreshToken) {
+      setStatus("runSetup");
+      return;
+    }
+    auth.refreshToken = initialRefreshToken();
+    try {
+      await refreshAccess();
+      const res = await helix("GET", "users?login=" + encodeURIComponent(channel));
+      if (!res.data.length) return setStatus("channelNotFound", { channel });
+      auth.broadcasterId = res.data[0].id;
+      channelName = res.data[0].display_name || channel;
+      pollStream();
+      setInterval(pollStream, 120000);
+    } catch (e) {
+      console.error(e);
+      if (e.fatal) return authFailed(e);
+      setStatus("retrying");
+      return setTimeout(startTwitch, 30000);
+    }
+    socket = openSocket(EVENTSUB_URL, false);
+  }
+
+  async function start() {
+    if (DEMO) {
+      cfg.colors = { ...(cfg.colors || {}) };
+      if (params.has("bg")) cfg.colors.background = "#" + params.get("bg");
+      if (params.has("opacity")) cfg.colors.backgroundOpacity = Number(params.get("opacity"));
+      if (params.has("blur")) document.documentElement.style.setProperty("--blur", (parseFloat(params.get("blur")) || 0) + "px");
+      if (params.has("scene")) document.body.classList.add("scene");
+      if (params.has("title")) cfg.title = params.get("title");
+    }
+    applyTheme();
+    if (BAD_PREFIX) configWarnings.push({ key: "badPrefix", vars: { prefix: RAW_PREFIX } });
+    renderStatus();
+    startLanguageRotation();
+    setInterval(pomoTick, 250);
+    startBridge();
+    if (PLAYGROUND) {
+      if (params.has("lang")) state.langs = validLangs(params.get("lang"));
+      liveStreamId = state.pgStream ||= "pg" + Date.now();
+      liveStartedAt = state.pgStarted ||= Date.now();
+      channelName = params.get("channel") || "Kalli_gAtor";
+      window.addEventListener("message", onPlaygroundMessage);
+      changed();
+      window.parent.postMessage({ fw: "ready", prefix: PREFIX }, "*");
+    } else if (DEMO) {
+      const langs = params.has("lang") ? validLangs(params.get("lang")) : state.langs;
+      const flag = (name, dflt) => (params.has(name) ? params.get(name) !== "0" : dflt);
+      const pomo = { ...defaultPomo(), lang: langs[0] };
+      const pm = params.get("pomo");
+      if (pm) {
+        Object.assign(pomo, { enabled: true, cycle: 2, cycles: 4, auto: true });
+        if (pm === "done") pomo.phase = "done";
+        else if (pm === "ready") pomo.phase = "idle";
+        else {
+          pomo.phase = pm === "break" ? "break" : "focus";
+          const left = (pomo.phase === "focus" ? 18 * 60 + 42 : 3 * 60 + 10) * 1000;
+          if (pm === "paused") { pomo.paused = true; pomo.remaining = left; }
+          else pomo.endsAt = Date.now() + left;
+        }
+      }
+      const vs = params.has("views") ? params.get("views").split(",") : ["tasks"];
+      state = {
+        seq: 0, langs, check: flag("check", state.check), strike: flag("strike", state.strike), cfgSig, pomo, users: {},
+        views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat") },
+        requests: [],
+        groupBy: params.get("group") === "user" ? "user" : "challenge", challenges: [],
+      };
+      channelName = params.get("channel") || "Kalli_gAtor";
+      if (params.has("live")) liveStartedAt = Date.now() - (1 * 3600 + 23 * 60 + 5) * 1000;
+      if (params.has("areas")) state.layout = { ...cfgLayout(), count: Math.round(clampNum(params.get("areas"), 1, MAX_AREAS, 1)), sizes: normSizes((params.get("sizes") || "").split(",").map(Number), Math.round(clampNum(params.get("areas"), 1, MAX_AREAS, 1))), direction: params.get("dir") === "columns" ? "columns" : "rows", assign: {} };
+      else state.layout = cfgLayout();
+      if (params.has("view")) areaAt(0).slot = Math.max(0, VIEW_ORDER.filter((v) => vs.includes(v)).indexOf(params.get("view")));
+      render();
+      runDemo();
+    } else if (!channel || channel === "yourchannel") {
+      setStatus("setChannel");
+      render();
+      return;
+    } else {
+      render();
+      startTwitch();
+    }
+    autoScroll();
+  }
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORE_KEY) { state = load(); render(); }
+  });
+
+  start();
+})();

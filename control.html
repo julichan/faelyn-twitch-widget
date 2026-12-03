@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faelyn Twitch Widget Control</title>
+<style>
+  :root {
+    --bg: #17151f; --card: #221f2e; --line: #34304a; --text: #ecebf3; --muted: #a29fb5;
+    --accent: #9146ff; --ok: #2fbf71; --bad: #e5484d; --warn: #e0a43a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", "Noto Sans", system-ui, sans-serif; }
+  body { padding: 8px; }
+  #conn { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; background: var(--card); margin-bottom: 8px; }
+  #conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
+  #conn.ok i { background: var(--ok); }
+  #conn.wait i { background: var(--warn); }
+  details { background: var(--card); border-radius: 6px; margin-bottom: 8px; }
+  summary { cursor: pointer; padding: 7px 8px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 6px; }
+  summary::-webkit-details-marker { display: none; }
+  summary small { color: var(--muted); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  input, select, button { font: inherit; color: var(--text); background: #2c2840; border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; min-width: 0; }
+  input[type=text] { flex: 1 1 120px; }
+  input[type=number] { width: 58px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); border-color: var(--accent); }
+  button.ok { color: var(--ok); }
+  button.bad { color: var(--bad); }
+  button.confirm { background: var(--bad); color: #fff; }
+  .muted { color: var(--muted); }
+  .item { display: flex; gap: 6px; align-items: flex-start; padding: 5px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .item .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item .by { color: var(--muted); font-size: 12px; }
+  .ch { border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+  .ch h4 { margin: 0 0 4px; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .person { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+  .person .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person .p { width: 44px; text-align: right; font-weight: 700; color: #ffd166; font-variant-numeric: tabular-nums; }
+  .person button { padding: 1px 6px; }
+  #pomoStatus { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #toast { position: fixed; left: 8px; right: 8px; bottom: 8px; background: #000c; padding: 6px 8px; border-radius: 6px; display: none; }
+  label.chk { display: flex; gap: 4px; align-items: center; }
+</style>
+</head>
+<body>
+  <div id="conn"><i></i><span id="connText"></span></div>
+
+  <details open id="secTitle"><summary><span data-t="title"></span><small id="titleNow"></small></summary>
+    <div class="body">
+      <div class="row"><input type="text" id="titleInput" maxlength="60"><button id="titleSet" data-t="set"></button></div>
+      <div class="row"><button id="titleOff" data-t="titleDefault"></button><button id="titleReset" data-t="fromConfig"></button></div>
+    </div>
+  </details>
+
+  <details open id="secViews"><summary><span data-t="views"></span></summary>
+    <div class="body">
+      <div class="row"><button id="vTasks" data-t="tasks"></button><button id="vChallenges" data-t="challenges"></button><button id="vRequests" data-t="requests"></button><button id="vThanks" data-t="thanks"></button><button id="vChat" data-t="chat"></button>
+        <input type="number" id="chatCount" min="1" max="30" title="messages"></div>
+      <div class="row muted" id="thanksInfo"></div>
+      <div class="row"><span class="muted" data-t="groupBy"></span>
+        <select id="groupBy"><option value="challenges" data-t="byChallenge"></option><option value="users" data-t="byUser"></option></select></div>
+    </div>
+  </details>
+
+  <details open id="secInbox"><summary><span data-t="inbox"></span><small id="inboxCount"></small></summary>
+    <div class="body" id="inboxBox"></div>
+  </details>
+
+  <details id="secHistory"><summary><span data-t="history"></span></summary>
+    <div class="body" id="historyBox"></div>
+  </details>
+
+  <details id="secPresets"><summary><span data-t="presets"></span><small id="presetCount"></small></summary>
+    <div class="body" id="presetBox"></div>
+  </details>
+
+  <details open id="secLayout"><summary><span data-t="layout"></span><small id="layoutSmall"></small></summary>
+    <div class="body" id="layoutBox"></div>
+    <div class="body" id="sizeBox">
+      <div class="row"><span class="muted" data-t="cardSize"></span><small class="muted" id="sizeSource"></small></div>
+      <div class="row"><input type="number" id="cardW" min="100" max="3840" title="width"><span class="muted">×</span>
+        <input type="number" id="cardH" min="60" max="2160" title="height"><button id="sizeApply" data-t="apply"></button><button id="sizeFind" data-t="find"></button></div>
+      <div class="row"><button class="preset" data-w="380" data-h="600" data-t="presetTall"></button><button class="preset" data-w="420" data-h="900" data-t="presetTallXl"></button>
+        <button class="preset" data-w="900" data-h="300" data-t="presetWide"></button></div>
+    </div>
+  </details>
+
+  <details open id="secPomo"><summary><span data-t="pomodoro"></span><small id="pomoSmall"></small></summary>
+    <div class="body">
+      <div id="pomoStatus"></div>
+      <div class="row">
+        <span class="muted" data-t="focus"></span><input type="number" id="pFocus" min="1" max="180">
+        <span class="muted" data-t="break"></span><input type="number" id="pBreak" min="1" max="60">
+        <span class="muted" data-t="cycles"></span><input type="number" id="pCycles" min="1" max="20">
+      </div>
+      <div class="row"><button id="pStart" data-t="start"></button><button id="pPause"></button><button id="pSkip" data-t="skip"></button><button id="pStop" data-t="stop"></button></div>
+      <div class="row"><button id="pAuto" data-t="auto"></button><button id="pShow" data-t="show"></button></div>
+    </div>
+  </details>
+
+  <details open id="secReq"><summary><span data-t="requests"></span><small id="reqCount"></small></summary>
+    <div class="body"><div id="reqList"></div><div class="row"><button id="reqClear" data-t="clearAll"></button></div></div>
+  </details>
+
+  <details open id="secCh"><summary><span data-t="challenges"></span><small id="chCount"></small></summary>
+    <div class="body">
+      <div class="row"><input type="text" id="chName" maxlength="40"><button id="chAdd" data-t="add"></button></div>
+      <div id="chList" class="body" style="padding:0"></div>
+      <div class="row"><span class="muted" data-t="givePoints"></span></div>
+      <div class="row"><select id="gpCh"></select><input type="text" id="gpLogin"><input type="text" id="gpPts" value="+1" style="flex:0 0 58px"><button id="gpGo" data-t="ok"></button></div>
+    </div>
+  </details>
+
+  <details id="secMod"><summary><span data-t="moderation"></span><small id="taskCount"></small></summary>
+    <div class="body">
+      <div class="row"><button id="mClean" data-t="cleanDone"></button><button id="mReset" data-t="resetTasks"></button></div>
+      <div class="row"><button id="mCheck" data-t="checkmark"></button><button id="mStrike" data-t="strike"></button><button id="mReactions" data-t="reactions"></button><button id="mSounds" data-t="sounds"></button></div>
+      <div class="row"><span class="muted" data-t="smileys"></span><select id="mSmileys"><option value="only" data-t="smOnly"></option>
+        <option value="any" data-t="smAny"></option><option value="off" data-t="smOff"></option></select>
+        <button id="mMentions" data-t="mentions"></button></div>
+      <div class="row"><button id="mThanksReset" data-t="thanksReset"></button></div>
+    </div>
+  </details>
+
+  <div id="toast"></div>
+  <script src="config.js"></script>
+  <script src="obsbridge.js"></script>
+  <script src="layouteditor.js"></script>
+  <script src="inboxui.js"></script>
+  <script src="presetui.js"></script>
+  <script src="control.js"></script>
+</body>
+</html>

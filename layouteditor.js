@@ -1,0 +1,186 @@
+window.FaelynLayoutEditor = (container, opts) => {
+  "use strict";
+
+  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat"];
+  const T = {
+    en: {
+      areas: "Areas", stacked: "Stacked", side: "Side by side", tray: "Automatic (drop here)", auto: "placed automatically",
+      fixed: "always in this area", off: "off", hint: "Drag the lines between areas to resize. Drag a view into an area to keep it there.",
+      tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", empty: "empty",
+    },
+    fr: {
+      areas: "Zones", stacked: "Empilées", side: "Côte à côte", tray: "Automatique (dépose ici)", auto: "placée automatiquement",
+      fixed: "toujours dans cette zone", off: "désactivée", hint: "Glisse les lignes entre les zones pour les redimensionner. Glisse une vue dans une zone pour l'y garder.",
+      tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", empty: "vide",
+    },
+  }[opts.lang === "fr" ? "fr" : "en"];
+
+  if (!document.getElementById("le-style")) {
+    const st = document.createElement("style");
+    st.id = "le-style";
+    st.textContent = `
+      .le { display: flex; flex-direction: column; gap: 6px; user-select: none; }
+      .le-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+      .le-card { display: flex; gap: 0; border: 1px solid #4a4466; border-radius: 6px; padding: 4px; background: #14121c; touch-action: none; }
+      .le-card.rows { flex-direction: column; height: 240px; max-width: 230px; }
+      .le-card.columns { flex-direction: row; height: 140px; }
+      .le-area { flex: 1 1 0; min-width: 0; min-height: 0; border-radius: 4px; background: #241f36; padding: 4px; display: flex;
+        flex-wrap: wrap; align-content: flex-start; gap: 3px; position: relative; overflow: hidden; }
+      .le-area.drop { outline: 2px solid #9146ff; }
+      .le-area .le-n { position: absolute; right: 4px; bottom: 2px; font-size: 10px; color: #8c87a6; }
+      .le-div { flex: none; background: transparent; position: relative; }
+      .le-card.rows .le-div { height: 8px; cursor: row-resize; }
+      .le-card.columns .le-div { width: 8px; cursor: col-resize; }
+      .le-div::after { content: ""; position: absolute; background: #6f6890; border-radius: 2px; }
+      .le-card.rows .le-div::after { left: 30%; right: 30%; top: 3px; height: 2px; }
+      .le-card.columns .le-div::after { top: 30%; bottom: 30%; left: 3px; width: 2px; }
+      .le-div:hover::after { background: #9146ff; }
+      .le-chip { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #9146ff; color: #fff; cursor: grab; border: 1px solid #9146ff; }
+      .le-chip.auto { background: transparent; color: #d9ccff; border-style: dashed; }
+      .le-chip.off { background: transparent; color: #8c87a6; border-color: #4a4466; }
+      .le-tray { min-height: 26px; border: 1px dashed #4a4466; border-radius: 6px; padding: 4px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+      .le-tray.drop { outline: 2px solid #9146ff; }
+      .le-tray .le-t { font-size: 11px; color: #8c87a6; margin-right: 4px; }
+      .le-ghost { position: fixed; pointer-events: none; z-index: 99; opacity: .85; }
+      .le-hint { font-size: 11px; color: #8c87a6; }
+    `;
+    document.head.append(st);
+  }
+
+  let state = null;
+  let busy = false;
+  const root = document.createElement("div");
+  root.className = "le";
+  container.append(root);
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function chip(view, cls, title) {
+    const c = el("span", "le-chip " + cls, T[view]);
+    c.title = title;
+    c.onpointerdown = (ev) => startChipDrag(ev, view, c);
+    return c;
+  }
+
+  function render() {
+    if (!state || busy) return;
+    const L = state.layout;
+    root.replaceChildren();
+
+    const top = el("div", "le-row");
+    top.append(el("span", "", T.areas));
+    const minus = el("button", "", "−");
+    minus.onclick = () => L.count > 1 && opts.send(`layout ${L.count - 1}`);
+    const plus = el("button", "", "+");
+    plus.onclick = () => L.count < 6 && opts.send(`layout ${L.count + 1}`);
+    const dir = el("button", "", L.direction === "columns" ? T.side : T.stacked);
+    dir.onclick = () => opts.send(`layout ${L.direction === "columns" ? "rows" : "columns"}`);
+    top.append(minus, el("b", "", String(L.count)), plus, dir);
+    root.append(top);
+
+    const card = el("div", "le-card " + (L.direction === "columns" ? "columns" : "rows"));
+    const groups = state.groups || [];
+    for (let i = 0; i < L.count; i++) {
+      if (i > 0) {
+        const d = el("div", "le-div");
+        d.onpointerdown = (ev) => startResize(ev, i - 1, card);
+        card.append(d);
+      }
+      const a = el("div", "le-area");
+      a.dataset.i = String(i);
+      a.style.flex = `${L.sizes[i] || 1} 1 0`;
+      for (const v of groups[i] || []) {
+        const fixed = L.assign[v] === i + 1;
+        a.append(chip(v, fixed ? "" : "auto", fixed ? T.fixed : T.auto));
+      }
+      if (!(groups[i] || []).length) a.append(el("span", "le-hint", T.empty));
+      a.append(el("span", "le-n", `${i + 1} · ${Math.round(L.sizes[i] || 0)}%`));
+      card.append(a);
+    }
+    root.append(card);
+
+    const tray = el("div", "le-tray");
+    tray.append(el("span", "le-t", T.tray));
+    for (const v of VIEWS) {
+      if (state.views && state.views[v]) continue;
+      const where = L.assign[v] ? ` → ${L.assign[v]}` : "";
+      const c = chip(v, "off", T.off + where);
+      c.textContent = T[v] + where;
+      tray.append(c);
+    }
+    root.append(tray, el("div", "le-hint", T.hint));
+  }
+
+  function startResize(ev, i, card) {
+    ev.preventDefault();
+    const L = state.layout;
+    const sizes = L.sizes.slice();
+    const horizontal = L.direction === "columns";
+    const rect = card.getBoundingClientRect();
+    const total = horizontal ? rect.width : rect.height;
+    const start = horizontal ? ev.clientX : ev.clientY;
+    const pair = sizes[i] + sizes[i + 1];
+    const areasEls = card.querySelectorAll(".le-area");
+    busy = true;
+    const move = (e) => {
+      const delta = (((horizontal ? e.clientX : e.clientY) - start) / total) * 100;
+      const a = Math.max(8, Math.min(pair - 8, L.sizes[i] + delta));
+      sizes[i] = a;
+      sizes[i + 1] = pair - a;
+      areasEls[i].style.flex = `${sizes[i]} 1 0`;
+      areasEls[i + 1].style.flex = `${sizes[i + 1]} 1 0`;
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      busy = false;
+      opts.send(`layout sizes ${sizes.map((x) => Math.round(x * 10) / 10).join(" ")}`);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function startChipDrag(ev, view, chipEl) {
+    ev.preventDefault();
+    busy = true;
+    const ghost = chipEl.cloneNode(true);
+    ghost.classList.add("le-ghost");
+    document.body.append(ghost);
+    let target = null;
+    const place = (e) => {
+      ghost.style.left = e.clientX + 6 + "px";
+      ghost.style.top = e.clientY + 6 + "px";
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const t = under && (under.closest(".le-area") || under.closest(".le-tray"));
+      if (target && target !== t) target.classList.remove("drop");
+      target = t && root.contains(t) ? t : null;
+      if (target) target.classList.add("drop");
+    };
+    place(ev);
+    const up = () => {
+      window.removeEventListener("pointermove", place);
+      window.removeEventListener("pointerup", up);
+      ghost.remove();
+      busy = false;
+      if (target) {
+        target.classList.remove("drop");
+        opts.send(target.classList.contains("le-tray") ? `layout ${view} auto` : `layout ${view} ${Number(target.dataset.i) + 1}`);
+      }
+      render();
+    };
+    window.addEventListener("pointermove", place);
+    window.addEventListener("pointerup", up);
+  }
+
+  return {
+    update(s) {
+      state = s;
+      render();
+    },
+  };
+};
