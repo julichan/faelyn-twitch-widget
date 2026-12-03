@@ -460,7 +460,7 @@ for absent detection and so replies aren't slowed by chat restrictions.
 1. Log in to <https://dev.twitch.tv/console> (any account; two-factor authentication must be on) →
    **Applications** → **Register Your Application**:
    - Name: anything unique, e.g. `yourname-faelyn-widget`
-   - OAuth Redirect URL: `http://localhost` (required by the form, not used)
+   - OAuth Redirect URL: `https://localhost` (required by the form, never used: the login uses the device-code flow)
    - Category: Chat Bot
    - Client type: **Public**
 2. Copy the **Client ID**.
