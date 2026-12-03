@@ -316,9 +316,10 @@
     const role = roleOf(msg);
     const reply = msg.panel ? () => {} : (key, vars) => queueReply(msg.id, fill(P(lang).messages[key] || key, vars));
     reply.inLang = msg.panel ? () => {} : (l, key, vars) => queueReply(msg.id, fill(P(l).messages[key] || key, vars));
-    if (cmd === "request") {
+    if (cmd === "request" || cmd === "unrequest") {
       const ru = touchUser(msg, role);
       if (found.unique) ru.lang = lang;
+      if (cmd === "unrequest") return requests.cancel({ u: ru, reply });
       const announce = (key, vars) => queueReply(null, fill(P(lang).messages[key] || key, vars));
       return requests.handle({ arg, role, u: ru, reply, announce });
     }

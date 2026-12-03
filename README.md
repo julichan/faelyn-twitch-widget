@@ -224,7 +224,7 @@ request appears on the overlay with their name.
 | English | Français | Who | Effect |
 |---|---|---|---|
 | `!f-request <text>` | `!f-demande <texte>` | **anyone** | Send a request. The requests view turns on by itself |
-| `!f-request cancel` | `!f-demande annuler` | the requester | Withdraw your own request |
+| `!f-unrequest` (or `!f-cancelrequest`) | `!f-annulerdemande` (or `!f-retirerdemande`) | the requester | Withdraw your own request. `!f-request` only ever sends a request, so a request can start with any word |
 | `!f-request done 2` | `!f-demande fait 2` | streamer, admins | Request 2 is done: removed, and the bot announces it in chat (✅) |
 | `!f-request refuse 2` | `!f-demande refus 2` | streamer, admins | Request 2 is refused: removed, and the bot announces it (❌) |
 | `!f-request clear` | `!f-demande vider` | streamer, admins | Remove all requests |

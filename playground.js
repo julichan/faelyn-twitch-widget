@@ -48,8 +48,8 @@
         ["Remove challenge 1", "streamer", "!challenge remove 1"],
       ]],
       ["Requests", [
-        ["Send a request", "viewer", "!request Sing the ending theme!", "!request cancel", "Send", "Cancel"],
-        ["Another request", "sub", "!request Show us your cat", "!request cancel", "Send", "Cancel"],
+        ["Send a request", "viewer", "!request Sing the ending theme!", "!unrequest", "Send", "Cancel"],
+        ["Another request", "sub", "!request Show us your cat", "!unrequest", "Send", "Cancel"],
         ["Request 1", "streamer", "!request done 1", "!request refuse 1", "Done ✅", "Refuse ❌"],
         ["Clear all requests", "streamer", "!request clear"],
       ]],
@@ -109,8 +109,8 @@
         ["Supprimer le défi 1", "streamer", "!defi suppr 1"],
       ]],
       ["Demandes", [
-        ["Envoyer une demande", "viewer", "!demande Chante le générique !", "!demande annuler", "Envoyer", "Annuler"],
-        ["Autre demande", "sub", "!demande Montre ton chat", "!demande annuler", "Envoyer", "Annuler"],
+        ["Envoyer une demande", "viewer", "!demande Chante le générique !", "!annulerdemande", "Envoyer", "Annuler"],
+        ["Autre demande", "sub", "!demande Montre ton chat", "!annulerdemande", "Envoyer", "Annuler"],
         ["Demande 1", "streamer", "!demande fait 1", "!demande refus 1", "Faite ✅", "Refusée ❌"],
         ["Retirer toutes les demandes", "streamer", "!demande vider"],
       ]],

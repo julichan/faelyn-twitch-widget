@@ -40,13 +40,6 @@ window.FaelynWidgetRequests = (api) => {
       afterRemoval();
       return reply("reqCleared");
     }
-    if (sub === "cancel" && tokens.length === 1) {
-      const i = list().findIndex((r) => r.userId === u.id);
-      if (i < 0) return;
-      list().splice(i, 1);
-      afterRemoval();
-      return reply("reqCancelled");
-    }
     if (!text) return;
     if (list().some((r) => r.userId === u.id)) return reply("reqLimitUser");
     if (list().length >= MAX_TOTAL) return reply("reqLimitAll");
@@ -54,6 +47,14 @@ window.FaelynWidgetRequests = (api) => {
     S().views.requests = true;
     api.changed();
     return reply("reqSent", { n: list().length, text: text.slice(0, MAX_LEN) });
+  }
+
+  function cancel({ u, reply }) {
+    const i = list().findIndex((r) => r.userId === u.id);
+    if (i < 0) return reply("reqNoneToCancel");
+    list().splice(i, 1);
+    afterRemoval();
+    return reply("reqCancelled");
   }
 
   function render(root) {
@@ -96,5 +97,5 @@ window.FaelynWidgetRequests = (api) => {
     });
   }
 
-  return { handle, render, seedSample };
+  return { handle, cancel, render, seedSample };
 };
