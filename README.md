@@ -10,8 +10,8 @@ Built on Twitch's current chat API: EventSub WebSocket (`channel.chat.message`) 
 third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
-(challenge view), `requests.js` (request view), `connection.js` / `features.js` / `appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` (interactive try-out), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
+(challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `connection.js` / `features.js` / `appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
+`setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` (interactive try-out), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
 
 [Watch the demo video](demo.mp4): commands typed in chat and the overlay reacting.
 
@@ -38,12 +38,17 @@ Nothing here touches Twitch or the real list.
 
 - **Overlay texts** (pomodoro labels, empty-list hint, red notices) switch between the enabled languages every
   `languageSwitchSeconds` (default 3) with a short fade. With a single language nothing switches.
-- **Commands** work in every enabled language (`!f-task` and `!f-tache` on a bilingual stream). Commands
-  of a language that isn't enabled are ignored.
-- **Bot replies** use the language of the command typed: `!f-tache` gets a French reply, `!f-task` an
-  English one.
+- **Commands** work with the words of every enabled language, and English words always work
+  (`!f-tasks-add` and `!f-taches-ajout` both work, even on a French-only stream).
+  [Shortcuts](#commands-and-help) work whatever the language.
+- **Bot replies** use the language of the words typed: `!f-taches-ajout` gets a French reply,
+  `!f-tasks-add` an English one (if English is enabled). When the words don't tell (shortcuts, words
+  that are the same in both languages such as `!f-pomo-pause`, or English words on a stream without
+  English), the bot uses the language you last used, else the first enabled language.
+  With `replyInFirstLanguage: true` in `features.js`, the bot always replies in the first language of
+  `languages` (help, pomodoro announcements and request announcements included), whatever words were typed.
 - Task text is whatever viewers type and is never translated.
-- A mod changes the list live: `!f-tasklang en fr`, `!f-languetache fr`.
+- A mod changes the list live: `!f-tasks-config lang en fr`, `!f-taches-config langue fr`.
 
 Texts and command words live in `lang.js`. Add a language by copying the `en` block under a new
 code (e.g. `es`) and adding that code to `languages`.
@@ -68,12 +73,12 @@ advance. Solid chips are pinned, dashed chips placed automatically.
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-layout` | `!f-disposition` | Bot replies with the current layout |
-| `!f-layout 3` | `!f-disposition 3` | Number of areas (1–6), equal sizes |
-| `!f-layout rows` / `columns` | `!f-disposition lignes` / `colonnes` | Stacked / side by side |
-| `!f-layout sizes 50 30 20` | `!f-disposition tailles 50 30 20` | Area sizes (relative, one per area) |
-| `!f-layout chat 2` / `!f-layout chat auto` | `!f-disposition chat 2` / `auto` | Pin a view to an area / unpin it |
-| `!f-layout reset` | `!f-disposition défaut` | Back to `layout` in `appearance.js` |
+| `!f-layout` | `!f-dispo` | Bot replies with the current layout |
+| `!f-layout-areas 3` | `!f-dispo-zones 3` | Number of areas (1–6), equal sizes |
+| `!f-layout-rows` / `!f-layout-columns` | `!f-dispo-lignes` / `!f-dispo-colonnes` | Stacked / side by side |
+| `!f-layout-sizes 50 30 20` | `!f-dispo-tailles 50 30 20` | Area sizes (relative, one per area) |
+| `!f-layout-place chat 2` / `!f-layout-place chat auto` | `!f-dispo-placer chat 2` / `auto` | Pin a view to an area / unpin it |
+| `!f-layout-reset` | `!f-dispo-reset` | Back to `layout` in `appearance.js` |
 
 **Card size:** the card fills the OBS browser source, so its size is the source's Width × Height.
 The control panel's Layout section shows the overlay's source and its size, with Width / Height fields
@@ -88,19 +93,59 @@ Streamer and admins only. Starting layout: `layout` in `appearance.js` (`areas`,
 
 ## Commands and help
 
-Every command starts with **`!f-`**: `!f-task`, `!f-tache`, `!f-pomo`… The prefix is `commandPrefix` in
-`features.js`. It can't start with `/` or `.`: Twitch keeps those for its own commands and never sends
-them to chat (the widget then falls back to `!f-` and shows a red notice). Bot replies and on-screen
-hints always show the prefix in use. Upper/lower case doesn't matter.
+Every command is **`!f-<category>-<action>`**, then its arguments: `!f-tasks-add buy milk`,
+`!f-tasks-done 2`, `!f-pomo-start 25 5 4`, `!f-presets-save evening`, `!f-settings-title Hello`.
+Upper/lower case doesn't matter.
+
+| Category | English | Français | Shortcut | Alone (`!f-tasks`) |
+|---|---|---|---|---|
+| Tasks | `tasks` | `taches` | `t` | Lists your tasks |
+| Challenges | `challenges` | `defis` | `c` | Lists the challenges |
+| Requests | `requests` | `demandes` | `rq` | Lists your requests |
+| Thanks | `thanks` | `merci` | `th` | Your stream count |
+| Chat view | `chat` | `chat` | | Help |
+| Reactions | `reactions` | `reactions` | `r` | Help |
+| Pomodoro | `pomo` | `pomo` | `p` | The pomodoro's state |
+| Notes | `notes` | `notes` | `n` | Lists the notes |
+| Layout | `layout` | `dispo` | | The current layout |
+| Presets | `presets` | `profils` | | Lists the presets |
+| Settings | `settings` | `reglages` | | Help |
+| Help | `help` | `aide` | `h` | The categories you can use |
+
+Singular forms, accents and a few synonyms work too (`task`, `tâche`, `défi`, `preset`, `admin` for
+settings…); `lang.js` has every word.
+
+- **Languages:** French words work like English ones (`!f-taches-ajout`, `!f-demandes-retirer`,
+  `!f-dispo-lignes`), see [Language](#language). The bot replies in the language of the words used.
+- **`config`:** each category that can be shown or switched off has a `config` action.
+  `!f-tasks-config` alone says whether it's on ("Tasks: on."), `!f-tasks-config on` / `off` shows or
+  hides it, and options set it up: `!f-tasks-config strike on`, `!f-requests-config limit 3`,
+  `!f-reactions-config sounds off`, `!f-chat-config 12`. Each section below lists its options.
+- **Unknown action** (`!f-tasks-foo`): the bot replies with that category's help.
+
+**Shortcuts** (`shortcuts` in `features.js`): short words that replace a category or an action, in any
+language. `!f-t-a buy milk` = `!f-tasks-add buy milk`, `!f-c-j 2` = `!f-challenges-join 2`.
+An action shortcut works in every category that has that action. A list covers several actions with
+one shortcut: `l: ["list", "laugh"]` means *list* in tasks (`!f-t-l`) and *laugh* in reactions
+(`!f-r-l`); the first action the category has wins. With a shortcut, the bot replies in the language
+you last used. Defaults:
+
+| Categories | Actions |
+|---|---|
+| `t` tasks, `c` challenges, `rq` requests, `th` thanks, `r` reactions, `p` pomo, `n` notes, `h` help | `a` add, `d` done, `u` undo, `e` edit, `rm` remove, `l` list / laugh, `cfg` config, `j` join, `pt` points, `ap` applaud, `b` boo, `s` start, `h` help |
+
+**Help:**
 
 | English | Français | Shows |
 |---|---|---|
-| `!f-help` | `!f-aide` | The commands **you** can use, in chat |
+| `!f-help` (or `!f-h`) | `!f-aide` | The categories **you** can use, with their shortcuts |
+| `!f-tasks-help`, `!f-help-tasks` or `!f-help tasks` | `!f-taches-aide`, `!f-aide-taches` or `!f-aide taches` | The actions of that category that **you** can use |
 
-- Viewers see the commands of the views currently shown (tasks, challenges) plus requests.
-- Moderators also see the moderator commands; the streamer and admins see everything (admin,
-  challenges management, pomodoro), even for views that are off.
-- The list is packed into as few chat messages as possible (two for the streamer).
+A category's help groups its actions into everyone / Mods / Admin and shows action shortcuts as
+`add/a`, e.g. `Tasks (!f-tasks- or !f-t-): add/a <text> · done/d [n] · … | Mods: clear @name · reset · …`.
+Only what you can use is listed: viewers see the actions of the views currently shown (and requests,
+reactions), moderators also get the Mods line, the streamer and admins see everything, even for views
+that are off.
 
 ## Views
 
@@ -109,14 +154,17 @@ shows only the title (and the pomodoro if on), and the panel shrinks to them.
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-mode tasks on` / `off` | `!f-mode taches oui` / `non` | Show / hide the co-work task list |
-| `!f-mode challenges on` / `off` | `!f-mode defis oui` / `non` | Show / hide the challenges |
-| `!f-mode chat on` / `off`, `!f-mode chat 12` | `!f-mode chat oui` / `non`, `!f-mode chat 12` | Show / hide the latest chat messages; a number sets how many (see [Chat view](#chat-view)) |
-| `!f-mode thanks on` / `off` | `!f-mode merci oui` / `non` | Show / hide the thanks list (see [Thanks](#thanks)) |
-| `!f-mode requests on` / `off` | `!f-mode demandes oui` / `non` | Show / hide the requests (normally automatic, see [Requests](#requests)) |
-| `!f-mode group challenges` / `users` | `!f-mode groupe defis` / `utilisateurs` | Group the challenges by challenge (default) or by user |
+| `!f-tasks-config on` / `off` | `!f-taches-config oui` / `non` | Show / hide the co-work task list |
+| `!f-challenges-config on` / `off` | `!f-defis-config oui` / `non` | Show / hide the challenges |
+| `!f-chat-config on` / `off`, `!f-chat-config 12` | `!f-chat-config oui` / `non`, `!f-chat-config 12` | Show / hide the latest chat messages; a number sets how many (see [Chat view](#chat-view)) |
+| `!f-thanks-config on` / `off` | `!f-merci-config oui` / `non` | Show / hide the thanks list (see [Thanks](#thanks)) |
+| `!f-requests-config on` / `off` | `!f-demandes-config oui` / `non` | Show / hide the requests (normally automatic, see [Requests](#requests)) |
+| `!f-notes-config on` / `off` | `!f-notes-config oui` / `non` | Show / hide the current note (see [Notes](#notes)) |
+| `!f-challenges-config group challenges` / `users` | `!f-defis-config groupe defis` / `utilisateurs` | Group the challenges by challenge (default) or by user |
 
-- Only the **streamer and admins** (`whoCanAdmin`) can use `!f-mode`.
+- Only the **streamer and admins** (`whoCanAdmin`) can switch views. `!f-tasks-config` (no argument)
+  replies whether the view is on. The pomodoro and reactions have their own `config` (see
+  [Pomodoro](#pomodoro), [Reactions](#reactions)).
 - The copyright runs vertically along the right edge, and only while a view is shown; cards with
   just a title, pomodoro or clock stay clean.
 - A **vertical label** on the left of the list always names the current view (TASKS, CHALLENGES,
@@ -124,7 +172,7 @@ shows only the title (and the pomodoro if on), and the panel shrinks to them.
   `viewSwitchDelaySeconds` (default 1) the next view fades in, starting from the top. A view short
   enough not to scroll stays `viewHoldSeconds` (default 8) instead. With a single view, the list just
   keeps scrolling down and up.
-- Starting state: `views` in `features.js` (`tasks`, `challenges`, `requests`, `thanks`, `chat`, `groupChallengesBy`).
+- Starting state: `views` in `features.js` (`tasks`, `challenges`, `requests`, `thanks`, `chat`, `notes`, `groupChallengesBy`).
 - While a view is off, viewers' commands for it are ignored (no reply). The streamer, admins and
   moderators can still prepare it. Turning a view off keeps its content.
 
@@ -135,36 +183,40 @@ These are the **task** commands (co-work view). Challenge commands are under
 
 | English | Français | Who | Effect |
 |---|---|---|---|
-| `!f-task <text>` | `!f-tache <texte>` | see `whoCanUse` | Add a task. Several at once: `!f-task a; b; c` |
-| `!f-done` / `!f-done 2` / `!f-done 1 3` / `!f-done all` | `!f-fait` / `!f-fait 2` / `!f-fait tout` | own tasks | Mark done (no number = first open task) |
-| `!f-undo 2` | `!f-rouvrir 2` | own tasks | Reopen a task |
-| `!f-edit 2 <text>` | `!f-modif 2 <texte>` | own tasks | Rename a task |
-| `!f-remove 2` / `!f-remove all` | `!f-suppr 2` / `!f-suppr tout` | own tasks | Delete tasks |
-| `!f-mytasks` | `!f-mestaches` | anyone | Bot lists your tasks in chat |
-| `!f-cleanup` | `!f-nettoyer` | anyone | Remove your own finished tasks |
-| `!f-cleanup all` | `!f-nettoyer tout` | streamer/mods | Remove everyone's finished tasks |
-| `!f-cleanup absent` | `!f-nettoyer absents` | streamer/mods | Remove all tasks of users who left |
-| `!f-cleanup all absent` | `!f-nettoyer tout absents` | streamer/mods | Both of the above |
-| `!f-clearuser @name` | `!f-vider @nom` | streamer/mods | Remove all tasks of one user |
-| `!f-resetall` | `!f-toutreset` | streamer/mods | Empty the whole list |
-| `!f-taskstyle check` / `!f-taskstyle strike` (optional `on`/`off`) | `!f-styletache coche` / `!f-styletache barre` (optional `oui`/`non`) | streamer/mods | Toggle the checkmark or the strikethrough on done tasks |
-| `!f-tasklang en fr` / `!f-tasklang fr` | `!f-languetache en fr` / `!f-languetache fr` | streamer/mods | Set the enabled languages |
+| `!f-tasks-add <text>` | `!f-taches-ajout <texte>` | see `whoCanUse` | Add a task. Several at once: `!f-tasks-add a; b; c` |
+| `!f-tasks-done` / `!f-tasks-done 2` / `!f-tasks-done 1 3` / `!f-tasks-done all` | `!f-taches-fait` / `!f-taches-fait 2` / `!f-taches-fait tout` | own tasks | Mark done (no number = first open task) |
+| `!f-tasks-undo 2` | `!f-taches-rouvrir 2` | own tasks | Reopen a task |
+| `!f-tasks-edit 2 <text>` | `!f-taches-modif 2 <texte>` | own tasks | Rename a task |
+| `!f-tasks-remove 2` / `!f-tasks-remove all` | `!f-taches-suppr 2` / `!f-taches-suppr tout` | own tasks | Delete tasks |
+| `!f-tasks` or `!f-tasks-list` | `!f-taches` or `!f-taches-liste` | anyone | Bot lists your tasks in chat |
+| `!f-tasks-clean` | `!f-taches-nettoyer` | anyone | Remove your own finished tasks |
+| `!f-tasks-clean all` | `!f-taches-nettoyer tout` | streamer/mods | Remove everyone's finished tasks |
+| `!f-tasks-clean absent` | `!f-taches-nettoyer absents` | streamer/mods | Remove all tasks of users who left |
+| `!f-tasks-clean all absent` | `!f-taches-nettoyer tout absents` | streamer/mods | Both of the above |
+| `!f-tasks-clear @name` | `!f-taches-vider @nom` | streamer/mods | Remove all tasks of one user |
+| `!f-tasks-reset` | `!f-taches-reset` | streamer/mods | Empty the whole list |
+| `!f-tasks-config check` / `!f-tasks-config strike` (optional `on`/`off`) | `!f-taches-config coche` / `!f-taches-config barre` (optional `oui`/`non`) | streamer/mods | Toggle the checkmark or the strikethrough on done tasks |
+| `!f-tasks-config lang en fr` / `!f-tasks-config lang fr` | `!f-taches-config langue en fr` / `!f-taches-config langue fr` | streamer/mods | Set the enabled languages |
+| `!f-tasks-config on` / `off` | `!f-taches-config oui` / `non` | streamer/admins | Show / hide the task list (see [Views](#views)) |
+
+Shortcuts: `!f-t-a buy milk`, `!f-t-d 2`, `!f-t-l`… (see [Commands and help](#commands-and-help)).
 
 **Who can use it:** `whoCanUse` (`everyone`, `subs`, `vips` or `mods`) plus `allowedUsers`, a list of
 Twitch login names that are always allowed (e.g. `["kalli_gator", "julichan"]`; upper case and a
 leading `@` don't matter). The streamer and moderators are always allowed. For "only these people",
 set `whoCanUse: "mods"` and list them. Anyone not allowed gets "Sorry, you can't add tasks here." for
-`!f-task` and is otherwise ignored.
+`!f-tasks-add` and is otherwise ignored.
 
-**Changing access live** (streamer and admins): `!f-access everyone|subs|vips|mods` (`!f-acces tous|abonnes|vips|modos`)
-sets who can use the widget; `!f-access reactions subs` does the same for reactions only. Saved, and
-included in presets; editing `whoCanUse` in `features.js` takes over again.
+**Changing access live** (streamer and admins): `!f-settings-access everyone|subs|vips|mods`
+(`!f-reglages-acces toutlemonde|abonnes|vips|modos`) sets who can use the widget;
+`!f-reactions-config access subs` (or `!f-settings-access reactions subs`) does the same for reactions
+only. Saved, and included in presets; editing `whoCanUse` in `features.js` takes over again.
 
 **Admins:** `whoCanAdmin` lists login names that can do everything the streamer can: views,
 challenges, pomodoro, and all "streamer/mods" commands above (e.g. `["julichan"]`). The streamer is
 always an admin.
 
-| Who | Task commands | "streamer/mods" commands | Join / own points in challenges | `!f-title`, `!f-mode`, `!f-challenge`, `!f-points @user`, pomodoro |
+| Who | Task commands | "streamer/mods" commands | Join / own points in challenges | `!f-settings-…`, views' `config`, challenge management, `!f-challenges-points 2 @user`, pomodoro |
 |---|---|---|---|---|
 | Streamer, `whoCanAdmin` | ✔ | ✔ | ✔ | ✔ |
 | Moderators | ✔ | ✔ | when opened | ✘ |
@@ -172,8 +224,8 @@ always an admin.
 | Everyone else | ✘ | ✘ | ✘ | ✘ |
 
 **Task numbers** are per user and shown on the overlay in front of each task (everyone's first task
-is `1.`). `!f-done 2` completes *your* task 2. After a removal or cleanup, your remaining tasks are
-renumbered from 1; the overlay and `!f-mytasks` always show the current numbers.
+is `1.`). `!f-tasks-done 2` completes *your* task 2. After a removal or cleanup, your remaining tasks are
+renumbered from 1; the overlay and `!f-tasks-list` always show the current numbers.
 
 **Absent user** = not in the channel's chatter list *and* no chat message for `absentAfterMinutes`.
 The chatter list needs the bot to be the streamer or a moderator; otherwise only the inactivity rule
@@ -194,43 +246,53 @@ Named challenges ("Pushups", "Pages read"…) with points per person. They're nu
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-challenge add Pushups` | `!f-defi ajout Pompes` | Create a challenge (40 characters max, 20 challenges max) |
-| `!f-challenge rename 2 New name` | `!f-defi renommer 2 Nouveau nom` | Rename challenge 2 |
-| `!f-challenge remove 2` | `!f-defi suppr 2` | Delete challenge 2 and its points |
-| `!f-challenge clear` | `!f-defi vider` | Delete all challenges |
-| `!f-challenge join 2 on` / `off` | `!f-defi inscription 2 oui` / `non` | Let viewers join challenge 2 themselves (closed by default) |
-| `!f-challenge selfpoints 2 on` / `off` | `!f-defi autopoints 2 oui` / `non` | Let viewers change their own points in challenge 2 (closed by default) |
-| `!f-join 2 @name` / `!f-leave 2 @name` | `!f-rejoindre 2 @nom` / `!f-quitter 2 @nom` | Add / remove someone |
-| `!f-points @name 2 +5` / `-5` / `10` | `!f-points @nom 2 +5` / `-5` / `10` | Add, subtract, or set someone's points (joins them if needed) |
+| `!f-challenges-add Pushups` | `!f-defis-ajout Pompes` | Create a challenge (40 characters max, 20 challenges max) |
+| `!f-challenges-rename 2 New name` | `!f-defis-renommer 2 Nouveau nom` | Rename challenge 2 |
+| `!f-challenges-remove 2` | `!f-defis-suppr 2` | Delete challenge 2 and its points |
+| `!f-challenges-clear` | `!f-defis-vider` | Delete all challenges |
+| `!f-challenges-open 2 on` / `off` | `!f-defis-inscription 2 oui` / `non` | Let viewers join challenge 2 themselves (closed by default) |
+| `!f-challenges-selfpoints 2 on` / `off` | `!f-defis-autopoints 2 oui` / `non` | Let viewers change their own points in challenge 2 (closed by default) |
+| `!f-challenges-join 2 @name` / `!f-challenges-leave 2 @name` | `!f-defis-rejoindre 2 @nom` / `!f-defis-quitter 2 @nom` | Add / remove someone |
+| `!f-challenges-points 2 @name +5` / `-5` / `10` | `!f-defis-points 2 @nom +5` / `-5` / `10` | Add, subtract, or set someone's points (joins them if needed) |
+| `!f-challenges-config on` / `off` | `!f-defis-config oui` / `non` | Show / hide the challenges |
+| `!f-challenges-config group challenges` / `users` | `!f-defis-config groupe defis` / `utilisateurs` | Group by challenge (default) or by user |
 
 **Viewers** (only in challenges the streamer opened, and while the challenge view is on)
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-challenges` | `!f-defis` | Bot lists the challenges and their numbers |
-| `!f-join 2` / `!f-leave 2` | `!f-rejoindre 2` / `!f-quitter 2` | Join / leave challenge 2, if joining is open |
-| `!f-points 2 +5` / `-5` / `10` | `!f-points 2 +5` / `-5` / `10` | Change your own points, if self-points are open (joins you if needed) |
+| `!f-challenges` or `!f-challenges-list` | `!f-defis` or `!f-defis-liste` | Bot lists the challenges and their numbers |
+| `!f-challenges-join 2` / `!f-challenges-leave 2` | `!f-defis-rejoindre 2` / `!f-defis-quitter 2` | Join / leave challenge 2, if joining is open |
+| `!f-challenges-points 2 +5` / `-5` / `10` | `!f-defis-points 2 +5` / `-5` / `10` | Change your own points, if self-points are open (joins you if needed) |
+
+Shortcuts: `!f-c-j 2`, `!f-c-pt 2 +5`, `!f-c-l`.
 
 - Points are whole numbers, can go negative, and are kept until the challenge is removed.
 - `@name` is the Twitch login name. Someone given points before they ever chatted is matched to
   their account as soon as they write in chat.
-- `!f-resetall` (tasks) doesn't touch challenges, and removing a challenge doesn't touch tasks.
+- `!f-tasks-reset` doesn't touch challenges, and removing a challenge doesn't touch tasks.
 
 ## Requests
 
 A hidden extra: viewers ask the streamer to do something ("Sing the ending theme!"), and the
-request appears on the overlay with their name.
+request appears on the overlay with their name under it, like a signature ("— name").
 
 | English | Français | Who | Effect |
 |---|---|---|---|
-| `!f-request <text>` | `!f-demande <texte>` | **anyone** | Send a request. The requests view turns on by itself |
-| `!f-unrequest` (or `!f-cancelrequest`) | `!f-annulerdemande` (or `!f-retirerdemande`) | the requester | Withdraw your own request. `!f-request` only ever sends a request, so a request can start with any word |
-| `!f-request done 2` | `!f-demande fait 2` | streamer, admins | Request 2 is done: removed, and the bot announces it in chat (✅) |
-| `!f-request refuse 2` | `!f-demande refus 2` | streamer, admins | Request 2 is refused: removed, and the bot announces it (❌) |
-| `!f-request clear` | `!f-demande vider` | streamer, admins | Remove all requests |
+| `!f-requests-add <text>` | `!f-demandes-ajout <texte>` | **anyone** | Send a request. The requests view turns on by itself. Any text works, even one starting with "done" |
+| `!f-requests-remove` / `!f-requests-remove 2` | `!f-demandes-retirer` / `!f-demandes-retirer 2` | the requester | Withdraw your latest request / your request 2 |
+| `!f-requests` or `!f-requests-list` | `!f-demandes` or `!f-demandes-liste` | anyone | Bot lists your waiting requests |
+| `!f-requests-done 2` | `!f-demandes-fait 2` | streamer, admins | Request 2 is done: removed, and the bot announces it in chat (✅) |
+| `!f-requests-refuse 2` | `!f-demandes-refus 2` | streamer, admins | Request 2 is refused: removed, and the bot announces it (❌) |
+| `!f-requests-clear` | `!f-demandes-vider` | streamer, admins | Remove all requests |
+| `!f-requests-config limit 3` | `!f-demandes-config limite 3` | streamer, admins | How many requests each viewer may have waiting (1-20). Without a number: shows it |
+| `!f-requests-config on` / `off` | `!f-demandes-config oui` / `non` | streamer, admins | Show / hide the requests view |
 
-- **Anyone** can send one: `whoCanUse` and `allowedUsers` don't apply here.
-- One pending request per viewer, 20 in total, 100 characters each.
+- **Anyone** can send one: `whoCanUse` and `allowedUsers` don't apply here. Shortcuts: `!f-rq-a <text>`,
+  `!f-rq-rm`.
+- One pending request per viewer by default (`requests.maxPerUser` in `features.js`, or
+  `!f-requests-config limit`), 20 in total, 100 characters each. The live setting is saved and goes into
+  presets; editing `maxPerUser` in `features.js` takes over again.
 - When the last request is done, refused or withdrawn, the view turns itself off again. With other
   views on, requests take their turn in the rotation.
 - Moderators can't complete or refuse requests; only the streamer and admins can.
@@ -240,22 +302,62 @@ request appears on the overlay with their name.
 The latest chat messages on the overlay, newest at the bottom, names in their chat colour and Twitch
 emotes as images.
 
-- Streamer and admins: `!f-mode chat on` / `off`; `!f-mode chat 12` shows the last 12 (1–30) and turns
-  the view on. Default count: `chatView.count` in `features.js` (8). Also in the control panel.
+- Streamer and admins: `!f-chat-config on` / `off`; `!f-chat-config 12` shows the last 12 (1–30) and
+  turns the view on. Default count: `chatView.count` in `features.js` (8). Also in the control panel.
 - Left out: commands (anything starting with `!`), the widget bot's own replies, and the accounts in
   `chatView.ignoreUsers` (Nightbot, StreamElements, Streamlabs, Moobot, Fossabot by default).
 - **Moderation is mirrored:** a message deleted by a moderator, a user timed out or banned, or a
   cleared chat disappears from the overlay too.
 - Messages are kept in memory only (not saved): after a restart the view starts empty.
 
+## Notes
+
+Markdown notes written by the streamer or admins (chat rules, today's plan, goals…), shown as a view.
+There can be several **named notes**; one is shown at a time, and the vertical label shows its name.
+
+| English | Français | Effect |
+|---|---|---|
+| `!f-notes` / `!f-notes-list` | `!f-notes` / `!f-notes-liste` | List the notes (▶ = the one shown) |
+| `!f-notes-new rules` | `!f-notes-nouvelle regles` | Create a note; it becomes the current note (the one edited and shown) |
+| `!f-notes-show rules` | `!f-notes-afficher regles` | Make it the current note and turn the view on |
+| `!f-notes-add <line>` | `!f-notes-ajout <ligne>` | Add a line at the end. `\n` in the text starts a new line: `!f-notes-add # Rules\n- Be kind` |
+| `!f-notes-insert 2 <line>` | `!f-notes-inserer 2 <ligne>` | Insert a line before line 2 |
+| `!f-notes-edit 2 <line>` | `!f-notes-modif 2 <ligne>` | Replace line 2 |
+| `!f-notes-remove 2` | `!f-notes-suppr 2` | Remove line 2 |
+| `!f-notes-read [name]` | `!f-notes-lire [nom]` | The bot writes the note's numbered lines in chat, to find line numbers |
+| `!f-notes-clear` | `!f-notes-vider` | Empty the current note |
+| `!f-notes-rename <name>` | `!f-notes-renommer <nom>` | Rename the current note |
+| `!f-notes-delete [name]` | `!f-notes-effacer [nom]` | Delete a note (default: the current one) |
+| `!f-notes-config on` / `off` | `!f-notes-config oui` / `non` | Show / hide the view |
+
+- Streamer and admins only. Shortcut: `!f-n-a # Rules` = `!f-notes-add # Rules`.
+- Line editing works on the **current** note. To prepare another note without showing it, use the
+  control panel (or `!f-notes-show` it while the view is off).
+- **Markdown:** `#`, `##`, `###` titles, `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `- ` lists,
+  `1. ` lists, `- [ ]` / `- [x]` checkboxes, `> ` quotes, `---` lines, emoji. Links show their text only.
+  Each line is one block; an empty line (from the panel) adds a small gap.
+- **Control panel / playground:** a Notes section: pick a note, edit it in a text box, Save, Show on
+  stream, rename (name field + Save), 🗑, and create new notes.
+- **features.js:** `notes: { show: "rules", pages: { rules: "# Chat rules\n- Be kind" } }` gives the
+  starting notes. Editing this block replaces the notes edited live (like the other settings).
+- Limits: 20 notes, 80 lines each, 300 characters per line, names up to 30 characters. The current note
+  is kept in presets; the notes' contents are not.
+
 ## Thanks
 
-A thank-you list of the **subscribers present during the stream**, each with how many streams they
-attended (`♥ Mevdione ×12`), most loyal first.
+A thank-you list of the **subscribers and followers present during the stream**, each with how many
+streams they attended (`♥ Mevdione ×12`), most loyal first. Two groups: **Subscribers** (♥) first, then
+**Followers** (♡). Each person appears once: a subscriber who also follows is in Subscribers, and a
+follower who subscribes during the stream moves to Subscribers (still counted once for that stream).
 
-- **Present** = wrote at least one chat message while the channel is **live**. Twitch only shows who
-  is subscribed through their chat badge (subscriber or founder), so silent lurkers can't be counted.
-  Chat while offline isn't counted.
+- **Present** = wrote at least one chat message while the channel is **live**. Silent lurkers can't be
+  counted. Chat while offline isn't counted.
+- **Subscribers** are recognised by their chat badge (subscriber or founder). **Followers**: anyone else
+  who chats is checked with Twitch once per stream. This needs the bot to be the streamer or a
+  **moderator**, and the `moderator:read:followers` permission: if you logged in with `setup.html`
+  before this feature, run it again (the control panel says so while followers can't be checked).
+  Without it, only subscribers are counted.
+- `thanks: { followers: false }` in `features.js` counts subscribers only (no headings then).
 - **Once per stream:** the overlay asks Twitch every 2 minutes whether the channel is live and which
   broadcast it is. Each subscriber counts once per broadcast, however much they chat; a new broadcast
   starts a new "present" list, and the counts keep adding up.
@@ -264,13 +366,14 @@ attended (`♥ Mevdione ×12`), most loyal first.
 
 | English | Français | Who | Effect |
 |---|---|---|---|
-| `!f-mode thanks on` / `off` | `!f-mode merci oui` / `non` | streamer, admins | Show / hide the list |
+| `!f-thanks-config on` / `off` | `!f-merci-config oui` / `non` | streamer, admins | Show / hide the list |
 | `!f-thanks` | `!f-merci` | anyone | Bot replies with your own stream count |
-| `!f-thanks remove @name` | `!f-merci suppr @nom` | streamer, admins | Remove someone from the counts |
-| `!f-thanks clear` | `!f-merci vider` | streamer, admins | Reset all counts |
+| `!f-thanks-remove @name` | `!f-merci-suppr @nom` | streamer, admins | Remove someone from the counts |
+| `!f-thanks-clear` | `!f-merci-vider` | streamer, admins | Reset all counts |
 
-The control panel shows how many subscribers are present and whether the stream is live, with a
-Thanks toggle and a reset button.
+The control panel shows how many subscribers and followers are present and whether the stream is live,
+with a Thanks toggle and a reset button. In the playground, Azalia958 (VIP) is a follower and
+Lurky_Lou isn't; press "New stream" first so chat counts as live.
 
 ## Reactions
 
@@ -279,23 +382,28 @@ Viewers react with a command: the **title is replaced** for a moment by a smiley
 
 | English | Français | Shows |
 |---|---|---|
-| `!f-laugh` | `!f-rire` | 😂 name (+ laughter once 3 people laugh) |
-| `!f-applaud` / `!f-clap` | `!f-applaudir` / `!f-bravo` | 👏 name (+ applause once 3 people applaud) |
-| `!f-bouh` / `!f-boo` | `!f-bouh` / `!f-hou` | 👻 name (+ a ghostly "bouh!" once 3 people do it) |
-| `!f-reactions on` / `off` | `!f-reactions oui` / `non` | Moderators: the whole feature (display, commands, sounds) |
-| `!f-sounds on` / `off` | `!f-sons oui` / `non` | Moderators: the sounds only; reactions still show |
+| `!f-reactions-laugh` (`!f-r-l`) | `!f-reactions-rire` | 😂 name (+ laughter once 3 people laugh) |
+| `!f-reactions-applaud` / `!f-reactions-clap` (`!f-r-ap`) | `!f-reactions-applaudir` / `!f-reactions-bravo` | 👏 name (+ applause once 3 people applaud) |
+| `!f-reactions-boo` / `!f-reactions-bouh` (`!f-r-b`) | `!f-reactions-bouh` / `!f-reactions-hou` | 👻 name (+ a ghostly "bouh!" once 3 people do it) |
+| `!f-reactions-config on` / `off` | `!f-reactions-config oui` / `non` | Moderators: the whole feature (display, commands, sounds) |
+| `!f-reactions-config sounds on` / `off` | `!f-reactions-config sons oui` / `non` | Moderators: the sounds only; reactions still show |
+
+`!f-reactions` alone shows the reaction help.
 
 - **Smileys in chat** react too, **never with a sound**: emoji (😂) and Twitch emotes (LUL, shown as their
   image). `fun.smileys`: `only` (default, messages made only of smileys: "😂😂" yes, "great 😂" no),
-  `any` (any message with one, the first is shown) or `off`; moderators: `!f-smileys only|any|off`
-  (`!f-smileys seuls|tout|non`). `fun.smileyList` limits which ones count, e.g.
+  `any` (any message with one, the first is shown) or `off`; moderators:
+  `!f-reactions-config smileys only|any|off` (`!f-reactions-config smileys seuls|tous|non`).
+  `fun.smileyList` limits which ones count, e.g.
   `["😂", "🤣", "👏", "LUL", "KEKW"]` (emoji as themselves, emotes by name; empty = all).
 - **Streamer mentions:** a chat message that tags the streamer (`@Kalli_gAtor`) shows `📣 name` in the
   title the same way (`+x` for more people), **never with a sound**. The streamer's own messages and
-  bots don't count. `fun.mentions` (on by default); moderators: `!f-mentions on|off`.
-- **Live settings** (moderators): `!f-reactions duration 8` (`!f-reactions duree 8`, 1–30 s),
-  `!f-sounds threshold 5` (`!f-sons seuil 5`, people needed for a sound), and the smiley list with
-  `!f-smileys add 😂 LUL`, `remove …`, `list`, `clear` (`ajout`, `suppr`, `liste`, `vider`; empty list = all).
+  bots don't count. `fun.mentions` (on by default); moderators: `!f-reactions-config mentions on|off`.
+- **Live settings** (moderators): `!f-reactions-config duration 8` (`!f-reactions-config duree 8`, 1–30 s),
+  `!f-reactions-config sounds threshold 5` (`!f-reactions-config sons seuil 5`, people needed for a
+  sound), and the smiley list with `!f-reactions-config smileys add 😂 LUL`, `remove …`, `list`, `clear`
+  (`ajout`, `suppr`, `liste`, `vider`; empty list = all). Streamer and admins:
+  `!f-reactions-config access everyone|subs|vips|mods` (who can react).
 - Each reaction stays `fun.displaySeconds` (5 s). When more people send the **same** reaction, it shows
   `+x` (`😂 Mevdione +3`, each person counted once) without extending the 5 s. Different reactions
   wait their turn (up to 10), and same reactions already waiting merge the same way.
@@ -318,20 +426,22 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 | English | Français | Effect |
 |---|---|---|
 | `!f-pomo` | `!f-pomo` | Bot replies with the current state |
-| `!f-pomo on` / `!f-pomo off` | `!f-pomo oui` / `!f-pomo non` | Show / hide the pomodoro |
-| `!f-pomo start` or `!f-pomo start 50 10 3` | `!f-pomo demarrer 50 10 3` | Start a session: focus minutes, break minutes, max cycles (defaults from `features.js`: 25 / 5 / 4). Also shows it |
-| `!f-pomo pause` / `!f-pomo resume` | `!f-pomo pause` / `!f-pomo reprendre` | Pause / continue |
-| `!f-pomo skip` (or `next`) | `!f-pomo passer` (or `suivant`) | End the current phase now and go to the next |
-| `!f-pomo stop` | `!f-pomo arret` | End the session |
-| `!f-pomo auto on` / `off` | `!f-pomo auto oui` / `non` | Chain focus and break automatically, until the last cycle |
-| `!f-pomo cycles 6` | `!f-pomo cycles 6` | Change the session maximum (not below the current cycle) |
+| `!f-pomo-config on` / `off` | `!f-pomo-config oui` / `non` | Show / hide the pomodoro |
+| `!f-pomo-start` or `!f-pomo-start 50 10 3` | `!f-pomo-demarrer 50 10 3` | Start a session: focus minutes, break minutes, max cycles (defaults from `features.js`: 25 / 5 / 4). Also shows it |
+| `!f-pomo-pause` / `!f-pomo-resume` | `!f-pomo-pause` / `!f-pomo-reprendre` | Pause / continue |
+| `!f-pomo-skip` (or `-next`) | `!f-pomo-passer` (or `-suivant`) | End the current phase now and go to the next |
+| `!f-pomo-stop` | `!f-pomo-arret` | End the session |
+| `!f-pomo-config auto on` / `off` | `!f-pomo-config auto oui` / `non` | Chain focus and break automatically, until the last cycle |
+| `!f-pomo-config cycles 6` | `!f-pomo-config cycles 6` | Change the session maximum (not below the current cycle) |
+
+Shortcuts: `!f-p-s 25 5 4` starts a session.
 
 - **Session:** focus 1 → break → focus 2 → … → last focus → done. There's no break after the last
   focus.
-- **Without auto mode**, each phase waits at its start (`⏸`) until `!f-pomo resume`; the bot says so
+- **Without auto mode**, each phase waits at its start (`⏸`) until `!f-pomo-resume`; the bot says so
   in chat.
 - **Chat announcements** at each switch ("Break time!", "Back to focus!", "Session complete"), in
-  the language of the streamer's last `!f-pomo` command. Turn off with `pomodoro.announce: false`.
+  the language of the streamer's last `!f-pomo-…` command. Turn off with `pomodoro.announce: false`.
 - **Limits:** focus 1–180 min, break 1–60 min, 1–20 cycles.
 - The timer is saved like the tasks and keeps running while OBS is closed. Editing the `pomodoro`
   block in `features.js` resets the timer to the new defaults.
@@ -342,8 +452,8 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 
 | Setting | Plays when |
 |---|---|
-| `focusStart` | A focus really starts: `!f-pomo start`, auto mode after a break, or `!f-pomo resume` on a waiting focus |
-| `focusEnd` | A focus ends (time up or `!f-pomo skip`) |
+| `focusStart` | A focus really starts: `!f-pomo-start`, auto mode after a break, or `!f-pomo-resume` on a waiting focus |
+| `focusEnd` | A focus ends (time up or `!f-pomo-skip`) |
 | `breakStart` / `breakEnd` | Same for breaks |
 | `sessionEnd` | The last focus ends; uses `focusEnd` if empty |
 | `volume` | 0 to 1 (default 0.8) |
@@ -361,7 +471,7 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 For sounds **only on the stream**: check *Control audio via OBS* and leave monitoring off. Also:
 the overlay must be in the scene that's live (use "Add Existing" to put the same source in several
 scenes), its mixer slider not muted, and, with several audio tracks, on the track sent to the stream.
-Quick test: `!f-pomo start 1 1 1`. The overlay's meter in the audio mixer should move, and the end
+Quick test: `!f-pomo-start 1 1 1`. The overlay's meter in the audio mixer should move, and the end
 sound plays one minute later.
 
 ## Control panel (OBS dock)
@@ -371,7 +481,8 @@ streamer/admin commands do, with buttons, and nothing appears in chat (except an
 viewers, like "✅ Request 1 done"). The chat commands keep working too.
 
 - **Title**: text field, remove, back to the one in `appearance.js`.
-- **Views**: tasks / challenges / requests toggles, challenge grouping.
+- **Views**: tasks / challenges / requests / thanks / chat / notes toggles, challenge grouping.
+- **Notes**: the note editor (see [Notes](#notes)).
 - **Pomodoro**: live countdown; focus, break and cycles fields with Start; pause/resume, skip, stop,
   auto, show.
 - **Requests**: the pending list with ✅ / ❌ per request, clear all.
@@ -406,7 +517,7 @@ pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 - **Kept in a preset:** views and challenge grouping, layout, title, languages, checkmark / strikethrough,
   chat view count, pomodoro durations / cycles / auto / shown (not a running session), reaction switches
   and settings (reactions, sounds, smileys and their list, mentions, duration, sound threshold), access
-  (widget, reactions), background, scroll speed, inbox / history switches and inbox questions.
+  (widget, reactions), requests per viewer, which note is shown, background, scroll speed, inbox / history switches and inbox questions.
 - **Never in a preset:** viewers' data (tasks, challenge points, requests, thanks counts, inbox).
 - **Control panel / playground:** a Presets section: name + "Save current", a list with Load and 🗑
   (second click to confirm). **Export…** shows all presets as text to copy (backup or sharing);
@@ -415,18 +526,18 @@ pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-preset save Study session` | `!f-profil sauver Révisions` | Save the current settings (replaces a preset of the same name) |
-| `!f-preset load Study session` | `!f-profil charger Révisions` | Restore them |
-| `!f-preset remove Study session` | `!f-profil suppr Révisions` | Delete |
-| `!f-preset list` | `!f-profil liste` | Bot lists the presets |
+| `!f-presets-save Study session` | `!f-profils-sauver Révisions` | Save the current settings (replaces a preset of the same name) |
+| `!f-presets-load Study session` | `!f-profils-charger Révisions` | Restore them |
+| `!f-presets-remove Study session` | `!f-profils-suppr Révisions` | Delete |
+| `!f-presets` or `!f-presets-list` | `!f-profils` or `!f-profils-liste` | Bot lists the presets |
 
 Up to 20 presets, saved with the overlay's data. Editing a setting in the settings files still takes over.
 
 ## Inbox & chat history (control panel)
 
 So the streamer doesn't miss a message. Both live in the control panel (and the playground), never on
-stream. **Both are off by default**: turn each on with its On/Off button in the panel, `!f-inbox on|off` /
-`!f-history on|off` (`!f-boite oui|non` / `!f-historique oui|non`, streamer and admins), or
+stream. **Both are off by default**: turn each on with its On/Off button in the panel, `!f-settings-inbox on|off` /
+`!f-settings-history on|off` (`!f-reglages-boite oui|non` / `!f-reglages-historique oui|non`, streamer and admins), or
 `inbox.enabled` / `history.enabled` in `features.js`. While off, nothing is collected (turning history off
 also empties it). Presets remember both switches.
 
@@ -435,7 +546,7 @@ also empties it). Presets remember both switches.
 - 🆕 **new chatters**: someone's first message since the widget started tracking. To avoid flagging
   everyone at first, this starts after the widget has watched chat for `inbox.learnHours` (6 h);
 - ❓ **questions** (messages ending with "?"): off by default, `inbox.questions: true` to turn on.
-  Live: `!f-inbox questions on|off` (`!f-boite questions oui|non`).
+  Live: `!f-settings-inbox questions on|off` (`!f-reglages-boite questions oui|non`).
 
 Filter by kind (all / mentions / questions / new) and **by user**, show unread only, click a message to
 mark it read or unread, "mark all read", "clear read". A soft ping plays in the panel dock on new
@@ -454,6 +565,9 @@ inbox and the history too. Settings: `inbox` in `features.js`.
 Either the streamer's own account (simplest: replies come from the streamer), or a separate bot
 account. A separate bot account should be made **moderator** (`/mod botname` in chat): needed
 for absent detection and so replies aren't slowed by chat restrictions.
+Replies go out at once; when several follow each other, the bot spaces them 1.6 s apart (Twitch's
+limit for ordinary accounts), or 0.4 s once it sees it is the streamer, a moderator or a VIP (from the
+badges on its own messages).
 
 ### 2. Register a Twitch app (once)
 
@@ -490,7 +604,7 @@ The settings are split into three files, each opened with any text editor (Notep
 | File | What it holds | Share it? |
 |---|---|---|
 | `connection.js` | `channel` (required), the Twitch login (`clientId`, `refreshToken`) and the OBS WebSocket password | **Never**: never show it on stream |
-| `features.js` | Rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`), command prefix, `languages`, starting `views`, inbox and history, task limits, reactions (`fun`), `pomodoro` | Yes |
+| `features.js` | Command `shortcuts`, rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`), `languages`, starting `views`, `notes`, inbox and history, requests per viewer, task limits, reactions (`fun`), `pomodoro` | Yes |
 | `appearance.js` | `title`, `layout`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
 
 For a first run, only `channel` and the login lines in `connection.js` are needed. `checkmark` / `strikethrough`
@@ -548,13 +662,13 @@ The streamer and admins can change it from chat:
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-title Study with me` | `!f-titre Révisions du soir` | Set the title (60 characters max) |
-| `!f-title off` | `!f-titre non` | Back to the default title (channel + clock) |
-| `!f-title reset` | `!f-titre défaut` | Back to the `title` in `appearance.js` |
-| `!f-title` | `!f-titre` | Bot replies with the current title |
+| `!f-settings-title Study with me` | `!f-reglages-titre Révisions du soir` | Set the title (60 characters max) |
+| `!f-settings-title off` | `!f-reglages-titre non` | Back to the default title (channel + clock) |
+| `!f-settings-title reset` | `!f-reglages-titre défaut` | Back to the `title` in `appearance.js` |
+| `!f-settings-title` | `!f-reglages-titre` | Bot replies with the current title |
 
 A title set from chat is saved and survives OBS restarts. Editing `title` in `appearance.js` replaces
-it. Reactions (`!f-laugh`, `!f-applaud`, `!f-bouh`) briefly replace the title (see [Reactions](#reactions)).
+it. Reactions (`!f-reactions-laugh`, `-applaud`, `-boo`) briefly replace the title (see [Reactions](#reactions)).
 
 ### Fonts
 
@@ -578,9 +692,9 @@ fonts: {
 
 Corner radius: `--radius` at the top of `overlay.html`.
 
-**Live** (streamer and admins): `!f-background 0.6` or `!f-background #102030 0.6` (`!f-fond …`) changes the
-card background's opacity (0–1, or a percentage) and colour; `!f-scroll 40` (`!f-defilement 40`) sets the
-scroll speed in px/s. Both are saved and kept in presets.
+**Live** (streamer and admins): `!f-settings-background 0.6` or `!f-settings-background #102030 0.6`
+(`!f-reglages-fond …`) changes the card background's opacity (0–1, or a percentage) and colour;
+`!f-settings-scroll 40` (`!f-reglages-defilement 40`) sets the scroll speed in px/s. Both are saved and kept in presets.
 
 Preview colors without editing `appearance.js`: `overlay.html?demo&bg=1b2a3a&opacity=0.5`. Add
 `&scene` to draw a striped test background, and `&blur=8` to blur it behind the panel.

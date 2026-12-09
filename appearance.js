@@ -1,14 +1,14 @@
 // Appearance: layout, title, task style, motion, fonts and colors.
 window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // Custom title, e.g. "Study with me". Empty = default title: channel name, clock, and live time while live.
-  // Reactions (!f-laugh…) briefly replace the title. The pomodoro, when shown, sits at the bottom of the card.
+  // Reactions (!f-reactions-laugh…) briefly replace the title. The pomodoro, when shown, sits at the bottom of the card.
   title: "",
 
   // Layout of the list area: split into several areas, each showing one view at a time (with its own side
   // label and scrolling). When more views are on than areas, an area switches between the views it holds.
   // areas: 1 to 6. direction: "rows" (stacked top to bottom) | "columns" (side by side).
   // sizes: relative size of each area, e.g. [60, 40]. assign: put a view in a given area, e.g. { chat: 2 };
-  // views not listed are shared out automatically. Streamer/admins: !f-layout, or drag in the control panel.
+  // views not listed are shared out automatically. Streamer/admins: !f-layout-…, or drag in the control panel.
   layout: { areas: 1, direction: "rows", sizes: [], assign: {} },
 
   // With several views on, each view scrolls down, back up, then waits this many seconds and the next
@@ -20,7 +20,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   languageSwitchSeconds: 3,
 
   // How finished tasks look; each can be on or off, both together is fine.
-  // Mods toggle live with !f-taskstyle check / !f-taskstyle strike (optionally followed by on/off).
+  // Mods toggle live with !f-tasks-config check on|off / !f-tasks-config strike on|off.
   checkmark: true,
   strikethrough: true,
 

@@ -59,7 +59,7 @@
 
   <details open id="secViews"><summary><span data-t="views"></span></summary>
     <div class="body">
-      <div class="row"><button id="vTasks" data-t="tasks"></button><button id="vChallenges" data-t="challenges"></button><button id="vRequests" data-t="requests"></button><button id="vThanks" data-t="thanks"></button><button id="vChat" data-t="chat"></button>
+      <div class="row"><button id="vTasks" data-t="tasks"></button><button id="vChallenges" data-t="challenges"></button><button id="vRequests" data-t="requests"></button><button id="vThanks" data-t="thanks"></button><button id="vChat" data-t="chat"></button><button id="vNotes" data-t="notes"></button>
         <input type="number" id="chatCount" min="1" max="30" title="messages"></div>
       <div class="row muted" id="thanksInfo"></div>
       <div class="row"><span class="muted" data-t="groupBy"></span>
@@ -73,6 +73,10 @@
 
   <details id="secHistory"><summary><span data-t="history"></span></summary>
     <div class="body" id="historyBox"></div>
+  </details>
+
+  <details id="secNotes"><summary><span data-t="notes"></span><small id="notesSmall"></small></summary>
+    <div class="body" id="notesBox"></div>
   </details>
 
   <details id="secPresets"><summary><span data-t="presets"></span><small id="presetCount"></small></summary>
@@ -135,6 +139,7 @@
   <script src="layouteditor.js"></script>
   <script src="inboxui.js"></script>
   <script src="presetui.js"></script>
+  <script src="notesui.js"></script>
   <script src="control.js"></script>
 </body>
 </html>

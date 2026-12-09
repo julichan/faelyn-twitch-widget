@@ -77,7 +77,7 @@
       expired: "Le code a expiré. Recharge la page pour réessayer.",
     },
   };
-  const SCOPES = "user:read:chat user:write:chat moderator:read:chatters";
+  const SCOPES = "user:read:chat user:write:chat moderator:read:chatters moderator:read:followers";
   const $ = (id) => document.getElementById(id);
   let lang = navigator.language && navigator.language.startsWith("fr") ? "fr" : "en";
   const t = (k, msg) => TEXT[lang][k].replace("{msg}", msg || "");

@@ -63,7 +63,7 @@ window.FaelynPresetUI = (opts) => {
   save.onclick = () => {
     const n = name.value.trim();
     if (!n) return name.focus();
-    opts.send({ kind: "cmd", cmd: "preset save " + n });
+    opts.send({ kind: "cmd", cmd: "presets-save " + n });
     name.value = "";
   };
   name.onkeydown = (e) => { if (e.key === "Enter") save.click(); };
@@ -104,9 +104,9 @@ window.FaelynPresetUI = (opts) => {
       const when = new Date(presets[n].saved || Date.now());
       it.append(el("span", "ps-n", n), el("span", "ps-d", when.toLocaleDateString(opts.lang === "fr" ? "fr" : "en")));
       const load = el("button", "", T.load);
-      load.onclick = () => opts.send({ kind: "cmd", cmd: "preset load " + n });
+      load.onclick = () => opts.send({ kind: "cmd", cmd: "presets-load " + n });
       const del = el("button", "", "🗑");
-      del.onclick = () => confirmClick(del, () => opts.send({ kind: "cmd", cmd: "preset remove " + n }));
+      del.onclick = () => confirmClick(del, () => opts.send({ kind: "cmd", cmd: "presets-remove " + n }));
       it.append(load, del);
       list.append(it);
     }

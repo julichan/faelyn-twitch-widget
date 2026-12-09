@@ -22,39 +22,60 @@ window.FaelynWidgetRequests = (api) => {
     api.changed();
   }
 
-  function handle({ arg, role, u, reply, announce }) {
+  // One action of !f-requests-<action>; rights are checked by the command catalog (commands.js).
+  function run(action, { arg, u, reply, announce }) {
     const text = arg.trim();
-    const tokens = text.split(/\s+/).filter(Boolean);
-    const sub = tokens.length ? api.normArg(tokens[0]) : "";
-
-    if (!role.admin && (sub === "reqDone" || sub === "reqRefuse") && tokens.length === 2 && /^\d+$/.test(tokens[1])) return;
-    if (role.admin && (sub === "reqDone" || sub === "reqRefuse") && tokens.length === 2) {
-      const f = byNumber(tokens[1]);
-      if (!f) return reply("reqNotFound");
-      list().splice(f.n - 1, 1);
-      afterRemoval();
-      return announce(sub === "reqDone" ? "reqDone" : "reqRefused", { n: f.n, user: nameOf(f.r), text: f.r.text });
+    const tok = text.split(/\s+/)[0] || "";
+    switch (action) {
+      case "add": {
+        if (!text) return;
+        const max = api.maxPerUser();
+        if (list().filter((r) => r.userId === u.id).length >= max) return reply(max === 1 ? "reqLimitUser" : "reqLimitUserN", { max });
+        if (list().length >= MAX_TOTAL) return reply("reqLimitAll");
+        list().push({ userId: u.id, name: u.name, text: text.slice(0, MAX_LEN), at: Date.now() });
+        S().views.requests = true;
+        api.changed();
+        return reply("reqSent", { n: list().length, text: text.slice(0, MAX_LEN) });
+      }
+      case "list": {
+        const mine = list().map((r, i) => ({ r, n: i + 1 })).filter((x) => x.r.userId === u.id);
+        if (!mine.length) return reply("reqNoneToCancel");
+        return reply("reqMine", { list: mine.map((x) => `${x.n}. ${x.r.text}`).join(" | ") });
+      }
+      // No number: withdraws the user's latest request. With one: that request, if it is theirs.
+      case "remove": {
+        let i = -1;
+        if (/^\d+$/.test(tok)) {
+          const f = byNumber(tok);
+          if (!f || f.r.userId !== u.id) return reply("reqNotYours");
+          i = f.n - 1;
+        } else {
+          for (let k = list().length - 1; k >= 0 && i < 0; k--) if (list()[k].userId === u.id) i = k;
+        }
+        if (i < 0) return reply("reqNoneToCancel");
+        list().splice(i, 1);
+        afterRemoval();
+        return reply("reqCancelled");
+      }
+      case "done":
+      case "refuse": {
+        const f = byNumber(tok);
+        if (!f) return reply("reqNotFound");
+        list().splice(f.n - 1, 1);
+        afterRemoval();
+        return announce(action === "done" ? "reqDone" : "reqRefused", { n: f.n, user: nameOf(f.r), text: f.r.text });
+      }
+      case "clear":
+        S().requests = [];
+        afterRemoval();
+        return reply("reqCleared");
+      case "limit":
+        if (/^\d+$/.test(tok)) {
+          api.setMaxPerUser(Math.min(MAX_TOTAL, Math.max(1, parseInt(tok, 10))));
+          api.changed();
+        }
+        return reply("reqLimitState", { max: api.maxPerUser() });
     }
-    if (role.admin && sub === "clear" && tokens.length === 1) {
-      S().requests = [];
-      afterRemoval();
-      return reply("reqCleared");
-    }
-    if (!text) return;
-    if (list().some((r) => r.userId === u.id)) return reply("reqLimitUser");
-    if (list().length >= MAX_TOTAL) return reply("reqLimitAll");
-    list().push({ userId: u.id, name: u.name, text: text.slice(0, MAX_LEN), at: Date.now() });
-    S().views.requests = true;
-    api.changed();
-    return reply("reqSent", { n: list().length, text: text.slice(0, MAX_LEN) });
-  }
-
-  function cancel({ u, reply }) {
-    const i = list().findIndex((r) => r.userId === u.id);
-    if (i < 0) return reply("reqNoneToCancel");
-    list().splice(i, 1);
-    afterRemoval();
-    return reply("reqCancelled");
   }
 
   function render(root) {
@@ -76,7 +97,10 @@ window.FaelynWidgetRequests = (api) => {
       by.textContent = nameOf(r);
       const usr = S().users[r.userId];
       if (usr && usr.color && !api.fixedNameColor()) by.style.color = usr.color;
-      li.append(num, txt, by);
+      const body = document.createElement("div");
+      body.className = "body";
+      body.append(txt, by);
+      li.append(num, body);
       ol.append(li);
     });
     sec.append(ol);
@@ -97,5 +121,5 @@ window.FaelynWidgetRequests = (api) => {
     });
   }
 
-  return { handle, cancel, render, seedSample };
+  return { run, render, seedSample };
 };

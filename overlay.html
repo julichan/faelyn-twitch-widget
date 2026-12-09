@@ -75,7 +75,30 @@
   img.emote { height: 1.5em; vertical-align: middle; margin: -.2em 1px; }
   li.nobody { color: var(--secondary); font-style: italic; }
   .by { flex: none; margin-left: auto; padding-left: 10px; font-size: .85em; font-weight: bold; color: var(--secondary); }
-  li.request .text { flex: 1; }
+  .notes { overflow-wrap: anywhere; word-break: break-word; }
+  .notes .md-h1, .notes .md-h2, .notes .md-h3 { font-family: var(--user-font); font-weight: bold; color: var(--title); margin: 4px 0 2px; }
+  .notes .md-h1 { font-size: 1.3em; border-bottom: 1px solid color-mix(in srgb, var(--title-line) 60%, transparent); padding-bottom: 2px; }
+  .notes .md-h2 { font-size: 1.15em; }
+  .notes .md-h3 { font-size: 1em; color: var(--number); }
+  .notes .md-p { margin: 1px 0; }
+  .notes .md-gap { height: .5em; }
+  .notes .md-list { margin: 1px 0; padding: 0 0 0 1.3em; }
+  .notes ul.md-list { list-style: disc; }
+  .notes ol.md-list { list-style: decimal; }
+  .notes .md-list li { display: list-item; padding: 0; }
+  .notes .md-list li::marker { color: var(--number); }
+  .notes li.md-task { list-style: none; margin-left: -1.3em; display: flex; gap: 6px; align-items: baseline; }
+  .notes li.md-task .box { flex: none; width: .8em; height: .8em; border: 2px solid var(--checkbox); border-radius: 3px; transform: translateY(.1em); }
+  .notes li.md-task.done .box { background: var(--done); border-color: var(--done); }
+  .notes li.md-task.done > span:last-child { color: var(--done-text); text-decoration: line-through; }
+  .notes .md-quote { border-left: 3px solid var(--title-line); padding-left: 8px; color: var(--secondary); font-style: italic; margin: 2px 0; }
+  .notes .md-hr { border: 0; border-top: 1px solid color-mix(in srgb, var(--title-line) 60%, transparent); margin: 6px 0; }
+  .notes code { font-family: ui-monospace, monospace; font-size: .9em; background: color-mix(in srgb, var(--text) 12%, transparent); border-radius: 4px; padding: 0 4px; }
+  .notes u { text-decoration-color: var(--title-line); }
+  li.request .body { flex: 1; min-width: 0; }
+  li.request .text { display: block; }
+  li.request .by { display: block; margin: 1px 0 0; padding: 0; text-align: right; font-style: italic; }
+  li.request .by::before { content: "— "; }
   #pomo { margin: 8px 0 0; padding-top: 6px; border-top: 2px solid var(--title-line); color: var(--title);
     font: bold var(--pomo-size)/1.2 var(--pomo-font); letter-spacing: .04em; text-transform: uppercase;
     font-variant-numeric: tabular-nums; }
@@ -132,9 +155,11 @@
   <script src="features.js"></script>
   <script src="appearance.js"></script>
   <script src="lang.js"></script>
+  <script src="commands.js"></script>
   <script src="challenges.js"></script>
   <script src="requests.js"></script>
   <script src="thanks.js"></script>
+  <script src="notes.js"></script>
   <script src="chatview.js"></script>
   <script src="obsbridge.js"></script>
   <script src="widget.js"></script>

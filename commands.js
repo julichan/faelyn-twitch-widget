@@ -1,0 +1,164 @@
+// Chat command catalog: !f-<category>-<action> [arguments], e.g. !f-tasks-add, !f-pomo-start.
+// Category and action words (per language) are in lang.js (categories, actions); shortcuts in
+// features.js (shortcuts). Each action runs an internal handler of widget.js:
+//   who: "all" | "mod" | "admin"  — who may use it (and in which help line it shows).
+//   cmd: internal command; pre: an internal argument (lang.js args key) put before the user's text.
+// default: the action run by the category alone (!f-tasks). config: the category's !f-<cat>-config
+// action — toggle = on/off (and a number for chat), options = settings by name (args keys).
+window.FAELYN_WIDGET_COMMANDS = {
+  tasks: {
+    default: "list",
+    actions: {
+      add: { who: "all", cmd: "task" },
+      done: { who: "all", cmd: "done" },
+      undo: { who: "all", cmd: "undo" },
+      edit: { who: "all", cmd: "edit" },
+      remove: { who: "all", cmd: "remove" },
+      list: { who: "all", cmd: "mytasks" },
+      clean: { who: "all", cmd: "cleanup" },
+      clear: { who: "mod", cmd: "clearuser" },
+      reset: { who: "mod", cmd: "resetall" },
+    },
+    config: {
+      toggle: { who: "admin", cmd: "mode", pre: "tasksView" },
+      options: {
+        check: { who: "mod", cmd: "taskstyle", pre: "check" },
+        strike: { who: "mod", cmd: "taskstyle", pre: "strike" },
+        langArg: { who: "mod", cmd: "tasklang" },
+      },
+    },
+  },
+  challenges: {
+    default: "list",
+    actions: {
+      list: { who: "all", cmd: "challenges" },
+      join: { who: "all", cmd: "join" },
+      leave: { who: "all", cmd: "leave" },
+      points: { who: "all", cmd: "points" },
+      add: { who: "admin", cmd: "challenge", pre: "add" },
+      rename: { who: "admin", cmd: "challenge", pre: "rename" },
+      remove: { who: "admin", cmd: "challenge", pre: "remove" },
+      clear: { who: "admin", cmd: "challenge", pre: "clear" },
+      open: { who: "admin", cmd: "challenge", pre: "joinFlag" },
+      selfpoints: { who: "admin", cmd: "challenge", pre: "selfFlag" },
+    },
+    config: {
+      toggle: { who: "admin", cmd: "mode", pre: "challengesView" },
+      options: { group: { who: "admin", cmd: "mode", pre: "group" } },
+    },
+  },
+  requests: {
+    default: "list",
+    actions: {
+      add: { who: "all", cmd: "req:add" },
+      remove: { who: "all", cmd: "req:remove" },
+      list: { who: "all", cmd: "req:list" },
+      done: { who: "admin", cmd: "req:done" },
+      refuse: { who: "admin", cmd: "req:refuse" },
+      clear: { who: "admin", cmd: "req:clear" },
+    },
+    config: {
+      toggle: { who: "admin", cmd: "mode", pre: "requestsView" },
+      options: { limit: { who: "admin", cmd: "req:limit" } },
+    },
+  },
+  thanks: {
+    default: "",
+    actions: {
+      "": { who: "all", cmd: "thanks" },
+      clear: { who: "admin", cmd: "thanks", pre: "clear" },
+      remove: { who: "admin", cmd: "thanks", pre: "remove" },
+    },
+    config: { toggle: { who: "admin", cmd: "mode", pre: "thanksView" } },
+  },
+  chat: {
+    default: "help",
+    actions: {},
+    config: { toggle: { who: "admin", cmd: "mode", pre: "chatView", number: true } },
+  },
+  reactions: {
+    default: "help",
+    actions: {
+      laugh: { who: "all", cmd: "laugh" },
+      applaud: { who: "all", cmd: "applause" },
+      boo: { who: "all", cmd: "boo" },
+    },
+    config: {
+      toggle: { who: "mod", cmd: "reactions" },
+      options: {
+        soundsArg: { who: "mod", cmd: "sounds" },
+        smileysArg: { who: "mod", cmd: "smileys" },
+        duration: { who: "mod", cmd: "reactions", pre: "duration" },
+        mentionsArg: { who: "mod", cmd: "mentions" },
+        accessArg: { who: "admin", cmd: "access", pre: "reactionsArg" },
+      },
+    },
+  },
+  pomo: {
+    default: "",
+    actions: {
+      "": { who: "admin", cmd: "pomo" },
+      start: { who: "admin", cmd: "pomo", pre: "start" },
+      pause: { who: "admin", cmd: "pomo", pre: "pause" },
+      resume: { who: "admin", cmd: "pomo", pre: "resume" },
+      skip: { who: "admin", cmd: "pomo", pre: "skip" },
+      stop: { who: "admin", cmd: "pomo", pre: "stop" },
+    },
+    config: {
+      toggle: { who: "admin", cmd: "pomo" },
+      options: {
+        auto: { who: "admin", cmd: "pomo", pre: "auto" },
+        cycles: { who: "admin", cmd: "pomo", pre: "cycles" },
+      },
+    },
+  },
+  notes: {
+    default: "list",
+    actions: {
+      list: { who: "admin", cmd: "notes:list" },
+      show: { who: "admin", cmd: "notes:show" },
+      new: { who: "admin", cmd: "notes:new" },
+      add: { who: "admin", cmd: "notes:add" },
+      insert: { who: "admin", cmd: "notes:insert" },
+      edit: { who: "admin", cmd: "notes:edit" },
+      remove: { who: "admin", cmd: "notes:remove" },
+      read: { who: "admin", cmd: "notes:read" },
+      clear: { who: "admin", cmd: "notes:clear" },
+      rename: { who: "admin", cmd: "notes:rename" },
+      delete: { who: "admin", cmd: "notes:delete" },
+    },
+    config: { toggle: { who: "admin", cmd: "mode", pre: "notesView" } },
+  },
+  layout: {
+    default: "",
+    actions: {
+      "": { who: "admin", cmd: "layout" },
+      areas: { who: "admin", cmd: "layout" },
+      rows: { who: "admin", cmd: "layout", pre: "rows" },
+      columns: { who: "admin", cmd: "layout", pre: "columns" },
+      sizes: { who: "admin", cmd: "layout", pre: "sizes" },
+      place: { who: "admin", cmd: "layout" },
+      reset: { who: "admin", cmd: "layout", pre: "reset" },
+    },
+  },
+  presets: {
+    default: "list",
+    actions: {
+      list: { who: "admin", cmd: "preset", pre: "list" },
+      save: { who: "admin", cmd: "preset", pre: "save" },
+      load: { who: "admin", cmd: "preset", pre: "load" },
+      remove: { who: "admin", cmd: "preset", pre: "remove" },
+    },
+  },
+  settings: {
+    default: "help",
+    actions: {
+      title: { who: "admin", cmd: "title" },
+      access: { who: "admin", cmd: "access" },
+      background: { who: "admin", cmd: "background" },
+      scroll: { who: "admin", cmd: "scroll" },
+      inbox: { who: "admin", cmd: "inbox" },
+      history: { who: "admin", cmd: "history" },
+    },
+  },
+};

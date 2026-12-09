@@ -10,7 +10,7 @@
   const TEXT = {
     en: {
       title: "Title", set: "Set", remove: "Remove", titleDefault: "Default (channel + clock)", fromConfig: "From config", views: "Views", tasks: "Tasks",
-      challenges: "Challenges", requests: "Requests", groupBy: "Group challenges by", byChallenge: "challenge",
+      challenges: "Challenges", requests: "Requests", notes: "Notes", groupBy: "Group challenges by", byChallenge: "challenge",
       byUser: "user", pomodoro: "Pomodoro", focus: "Focus", break: "Break", cycles: "Cycles", start: "Start",
       pause: "Pause", resume: "Resume", skip: "Skip", stop: "Stop", auto: "Auto", show: "Show", clearAll: "Clear all",
       add: "Add", givePoints: "Give points (challenge, login, +5 / -5 / 10)", ok: "OK", moderation: "Moderation",
@@ -25,12 +25,13 @@
       chat: "Chat", layout: "Layout", inbox: "Inbox", history: "Chat history", presets: "Presets", thanksReset: "Reset attendance counts",
       cardSize: "Card size (OBS source)", apply: "Apply", find: "Find again", presetTall: "Tall 380×600", presetTallXl: "Tall XL 420×900",
       presetWide: "Wide strip 900×300", sourceNone: "overlay source not found: set obsWebSocket.sourceName in connection.js",
-      sourceSearching: "looking for the overlay source…", sizeDone: "Card resized", sizeFailed: "OBS refused: {error}", thanksInfo: "Thanks: {present} subscriber(s) here this stream, {known} known · {live}",
+      sourceSearching: "looking for the overlay source…", sizeDone: "Card resized", sizeFailed: "OBS refused: {error}", thanksInfo: "Thanks: {present} subscriber(s) and {followers} follower(s) here this stream, {known} known · {live}{note}",
+      followersNoScope: " · followers not counted: run setup.html again",
       live: "live", offline: "offline (not counting)",
     },
     fr: {
       title: "Titre", set: "Valider", remove: "Retirer", titleDefault: "Par défaut (chaîne + horloge)", fromConfig: "Celui de config", views: "Vues", tasks: "Tâches",
-      challenges: "Défis", requests: "Demandes", groupBy: "Grouper les défis par", byChallenge: "défi",
+      challenges: "Défis", requests: "Demandes", notes: "Notes", groupBy: "Grouper les défis par", byChallenge: "défi",
       byUser: "utilisateur", pomodoro: "Pomodoro", focus: "Concentration", break: "Pause", cycles: "Cycles",
       start: "Démarrer", pause: "Pause", resume: "Reprendre", skip: "Passer", stop: "Arrêter", auto: "Auto",
       show: "Afficher", clearAll: "Tout retirer", add: "Ajouter", givePoints: "Donner des points (défi, login, +5 / -5 / 10)",
@@ -47,7 +48,8 @@
       cardSize: "Taille de la carte (source OBS)", apply: "Appliquer", find: "Rechercher", presetTall: "Haute 380×600",
       presetTallXl: "Haute XL 420×900", presetWide: "Bande large 900×300",
       sourceNone: "source de l'overlay introuvable : renseigne obsWebSocket.sourceName dans connection.js",
-      sourceSearching: "recherche de la source de l'overlay…", sizeDone: "Carte redimensionnée", sizeFailed: "OBS a refusé : {error}", thanksInfo: "Merci : {present} abonné(s) présent(s), {known} connu(s) · {live}",
+      sourceSearching: "recherche de la source de l'overlay…", sizeDone: "Carte redimensionnée", sizeFailed: "OBS a refusé : {error}", thanksInfo: "Merci : {present} abonné(s) et {followers} follower(s) présent(s), {known} connu(s) · {live}{note}",
+      followersNoScope: " · followers non comptés : relance setup.html",
       live: "en live", offline: "hors live (pas de comptage)",
     },
   }[lang];
@@ -72,6 +74,13 @@
     send: (m) => {
       if (m.kind === "cmd") return send(m.cmd);
       if (DEMO) return presetUI.imported({ reqId: m.reqId, result: 1 });
+      if (!bridge || !bridge.send(m)) toast(t("notConnected"));
+    },
+  }) : null;
+  const notesUI = window.FaelynNotesUI ? window.FaelynNotesUI({
+    lang, container: document.getElementById("notesBox"),
+    send: (m) => {
+      if (DEMO) return toast("→ notes " + m.action + " " + (m.name || ""));
       if (!bridge || !bridge.send(m)) toast(t("notConnected"));
     },
   }) : null;
@@ -153,9 +162,11 @@
     $("vRequests").classList.toggle("on", !!s.views.requests);
     $("vThanks").classList.toggle("on", !!s.views.thanks);
     $("vChat").classList.toggle("on", !!s.views.chat);
+    $("vNotes").classList.toggle("on", !!s.views.notes);
     setInput("chatCount", s.chatCount || 8);
     const th = s.thanks || { present: 0, known: 0, live: false };
-    $("thanksInfo").textContent = t("thanksInfo", { present: th.present, known: th.known, live: t(th.live ? "live" : "offline") });
+    $("thanksInfo").textContent = t("thanksInfo", { present: th.present, followers: th.followers || 0, known: th.known, live: t(th.live ? "live" : "offline"),
+      note: th.followersMode === "noScope" ? t("followersNoScope") : "" });
     $("groupBy").value = s.groupBy === "user" ? "users" : "challenges";
 
     const p = s.pomo;
@@ -184,7 +195,7 @@
       by.className = "by";
       by.textContent = r.name;
       txt.append(by);
-      it.append(txt, button("✅", "ok", () => send(`request done ${r.n}`)), button("❌", "bad", () => send(`request refuse ${r.n}`)));
+      it.append(txt, button("✅", "ok", () => send(`requests-done ${r.n}`)), button("❌", "bad", () => send(`requests-refuse ${r.n}`)));
       rl.append(it);
     }
 
@@ -204,9 +215,9 @@
       const tools = document.createElement("span");
       tools.className = "row";
       tools.append(
-        button(t("join"), c.join ? "on" : "", () => send(`challenge join ${c.n} ${c.join ? "off" : "on"}`)),
-        button(t("self"), c.self ? "on" : "", () => send(`challenge selfpoints ${c.n} ${c.self ? "off" : "on"}`)),
-        button("🗑", "bad", (b) => confirmClick(b, () => send(`challenge remove ${c.n}`))),
+        button(t("join"), c.join ? "on" : "", () => send(`challenges-open ${c.n} ${c.join ? "off" : "on"}`)),
+        button(t("self"), c.self ? "on" : "", () => send(`challenges-selfpoints ${c.n} ${c.self ? "off" : "on"}`)),
+        button("🗑", "bad", (b) => confirmClick(b, () => send(`challenges-remove ${c.n}`))),
       );
       h.append(name, tools);
       box.append(h);
@@ -217,10 +228,10 @@
         row.append(
           Object.assign(document.createElement("span"), { className: "n", textContent: person.name }),
           Object.assign(document.createElement("span"), { className: "p", textContent: String(person.points) }),
-          button("−1", "", () => send(`points @${person.login} ${c.n} -1`)),
-          button("+1", "", () => send(`points @${person.login} ${c.n} +1`)),
-          button("+5", "", () => send(`points @${person.login} ${c.n} +5`)),
-          button("✕", "bad", (b) => confirmClick(b, () => send(`leave ${c.n} @${person.login}`))),
+          button("−1", "", () => send(`challenges-points @${person.login} ${c.n} -1`)),
+          button("+1", "", () => send(`challenges-points @${person.login} ${c.n} +1`)),
+          button("+5", "", () => send(`challenges-points @${person.login} ${c.n} +5`)),
+          button("✕", "bad", (b) => confirmClick(b, () => send(`challenges-leave ${c.n} @${person.login}`))),
         );
         box.append(row);
       }
@@ -228,6 +239,10 @@
     }
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
 
+    if (notesUI && s.notes) {
+      notesUI.update(s);
+      $("notesSmall").textContent = s.notes.current || "";
+    }
     if (presetUI && s.presets) {
       presetUI.update(s);
       $("presetCount").textContent = String(Object.keys(s.presets).length || "");
@@ -260,41 +275,42 @@
     $("pomoSmall").textContent = state.pomo.enabled ? line : "";
   }
 
-  $("titleSet").onclick = () => { const v = $("titleInput").value.trim(); if (v) send(`title ${v}`); };
+  $("titleSet").onclick = () => { const v = $("titleInput").value.trim(); if (v) send(`settings-title ${v}`); };
   $("titleInput").onkeydown = (e) => { if (e.key === "Enter") $("titleSet").click(); };
-  $("titleOff").onclick = () => send("title off");
-  $("titleReset").onclick = () => send("title reset");
-  $("vTasks").onclick = () => send(`mode tasks ${state && state.views.tasks ? "off" : "on"}`);
-  $("vChallenges").onclick = () => send(`mode challenges ${state && state.views.challenges ? "off" : "on"}`);
-  $("vRequests").onclick = () => send(`mode requests ${state && state.views.requests ? "off" : "on"}`);
-  $("vChat").onclick = () => send(`mode chat ${state && state.views.chat ? "off" : "on"}`);
-  $("chatCount").onchange = (e) => { const n = parseInt(e.target.value, 10); if (n > 0) send(`mode chat ${n}`); };
-  $("vThanks").onclick = () => send(`mode thanks ${state && state.views.thanks ? "off" : "on"}`);
-  $("mThanksReset").onclick = () => confirmClick($("mThanksReset"), () => send("thanks clear"));
-  $("groupBy").onchange = (e) => send(`mode group ${e.target.value}`);
-  $("pStart").onclick = () => send(`pomo start ${$("pFocus").value || 25} ${$("pBreak").value || 5} ${$("pCycles").value || 4}`);
-  $("pPause").onclick = () => send(state && state.pomo.paused ? "pomo resume" : "pomo pause");
-  $("pSkip").onclick = () => send("pomo skip");
-  $("pStop").onclick = (b) => confirmClick($("pStop"), () => send("pomo stop"));
-  $("pAuto").onclick = () => send(`pomo auto ${state && state.pomo.auto ? "off" : "on"}`);
-  $("pShow").onclick = () => send(`pomo ${state && state.pomo.enabled ? "off" : "on"}`);
-  $("reqClear").onclick = () => confirmClick($("reqClear"), () => send("request clear"));
-  $("chAdd").onclick = () => { const v = $("chName").value.trim(); if (v) { send(`challenge add ${v}`); $("chName").value = ""; } };
+  $("titleOff").onclick = () => send("settings-title off");
+  $("titleReset").onclick = () => send("settings-title reset");
+  $("vTasks").onclick = () => send(`tasks-config ${state && state.views.tasks ? "off" : "on"}`);
+  $("vChallenges").onclick = () => send(`challenges-config ${state && state.views.challenges ? "off" : "on"}`);
+  $("vRequests").onclick = () => send(`requests-config ${state && state.views.requests ? "off" : "on"}`);
+  $("vNotes").onclick = () => send(`notes-config ${state && state.views.notes ? "off" : "on"}`);
+  $("vChat").onclick = () => send(`chat-config ${state && state.views.chat ? "off" : "on"}`);
+  $("chatCount").onchange = (e) => { const n = parseInt(e.target.value, 10); if (n > 0) send(`chat-config ${n}`); };
+  $("vThanks").onclick = () => send(`thanks-config ${state && state.views.thanks ? "off" : "on"}`);
+  $("mThanksReset").onclick = () => confirmClick($("mThanksReset"), () => send("thanks-clear"));
+  $("groupBy").onchange = (e) => send(`challenges-config group ${e.target.value}`);
+  $("pStart").onclick = () => send(`pomo-start ${$("pFocus").value || 25} ${$("pBreak").value || 5} ${$("pCycles").value || 4}`);
+  $("pPause").onclick = () => send(state && state.pomo.paused ? "pomo-resume" : "pomo-pause");
+  $("pSkip").onclick = () => send("pomo-skip");
+  $("pStop").onclick = (b) => confirmClick($("pStop"), () => send("pomo-stop"));
+  $("pAuto").onclick = () => send(`pomo-config auto ${state && state.pomo.auto ? "off" : "on"}`);
+  $("pShow").onclick = () => send(`pomo-config ${state && state.pomo.enabled ? "off" : "on"}`);
+  $("reqClear").onclick = () => confirmClick($("reqClear"), () => send("requests-clear"));
+  $("chAdd").onclick = () => { const v = $("chName").value.trim(); if (v) { send(`challenges-add ${v}`); $("chName").value = ""; } };
   $("chName").onkeydown = (e) => { if (e.key === "Enter") $("chAdd").click(); };
   $("gpGo").onclick = () => {
     const login = $("gpLogin").value.trim().replace(/^@/, "").toLowerCase();
     const pts = $("gpPts").value.trim();
     if (!login || !/^[+-]?\d{1,6}$/.test(pts) || !$("gpCh").value) return toast("?");
-    send(`points @${login} ${$("gpCh").value} ${pts}`);
+    send(`challenges-points @${login} ${$("gpCh").value} ${pts}`);
   };
-  $("mClean").onclick = () => send("cleanup all");
-  $("mReset").onclick = () => confirmClick($("mReset"), () => send("resetall"));
-  $("mCheck").onclick = () => send(`taskstyle check ${state && state.check ? "off" : "on"}`);
-  $("mStrike").onclick = () => send(`taskstyle strike ${state && state.strike ? "off" : "on"}`);
-  $("mReactions").onclick = () => send(`reactions ${state && state.funOn ? "off" : "on"}`);
-  $("mMentions").onclick = () => send(`mentions ${state && state.mentions ? "off" : "on"}`);
-  $("mSmileys").onchange = (e) => send(`smileys ${e.target.value}`);
-  $("mSounds").onclick = () => send(`sounds ${state && state.funSound ? "off" : "on"}`);
+  $("mClean").onclick = () => send("tasks-clean all");
+  $("mReset").onclick = () => confirmClick($("mReset"), () => send("tasks-reset"));
+  $("mCheck").onclick = () => send(`tasks-config check ${state && state.check ? "off" : "on"}`);
+  $("mStrike").onclick = () => send(`tasks-config strike ${state && state.strike ? "off" : "on"}`);
+  $("mReactions").onclick = () => send(`reactions-config ${state && state.funOn ? "off" : "on"}`);
+  $("mMentions").onclick = () => send(`reactions-config mentions ${state && state.mentions ? "off" : "on"}`);
+  $("mSmileys").onchange = (e) => send(`reactions-config smileys ${e.target.value}`);
+  $("mSounds").onclick = () => send(`reactions-config sounds ${state && state.funSound ? "off" : "on"}`);
 
   setInterval(renderPomoClock, 500);
 
@@ -347,7 +363,7 @@
     conn("wait", "demo");
     const now = Date.now();
     state = {
-      prefix: cfg.commandPrefix || "!f-", langs: ["en", "fr"], views: { tasks: true, challenges: true, requests: true, thanks: false, chat: true }, chatCount: 8,
+      prefix: "!f-", langs: ["en", "fr"], views: { tasks: true, challenges: true, requests: true, thanks: false, chat: true }, chatCount: 8,
       layout: { count: 2, direction: "rows", sizes: [60, 40], assign: { chat: 2 } },
       groups: [["tasks", "requests"], ["challenges", "chat"]],
       inbox: [
@@ -356,10 +372,11 @@
         { id: "d3", at: now - 60000, login: "azalia958", name: "Azalia958", color: "#1E90FF", text: "@Kalli_gAtor do you take breaks every hour?", why: ["mention"], read: false },
       ],
       inboxOptions: { questions: false, newChatters: true, ping: true }, inboxOn: true, historyOn: true,
+      notes: { current: "rules", pages: [{ name: "rules", text: "# Chat rules\n- Be **kind**\n- No spoilers" }, { name: "schedule", text: "# This week\n- Mon: study" }] },
       presets: { "Study session": { saved: now - 86400000, settings: {} }, "Just chatting": { saved: now - 3600000, settings: {} } },
       groupBy: "challenge", title: "Study with me", check: true, strike: true, fun: true, funOn: true, funSound: true, smileys: "only", mentions: true,
       pomo: { enabled: true, phase: "focus", cycle: 2, cycles: 4, focus: 25, brk: 5, auto: true, paused: false, endsAt: now + 1122000, remaining: 0 },
-      tasks: { people: 4, open: 6, done: 5 }, thanks: { present: 3, known: 27, live: true },
+      tasks: { people: 4, open: 6, done: 5 }, thanks: { present: 3, followers: 2, known: 27, live: true, followersMode: "on" },
       requests: [{ n: 1, text: "Sing the ending theme!", name: "julichan" }, { n: 2, text: "Show us your cat 🐱", name: "Mevdione" }],
       challenges: [
         { n: 1, name: "Pushups", join: true, self: false, people: [{ login: "azalia958", name: "Azalia958", points: 42 }, { login: "julichan", name: "julichan", points: 35 }, { login: "kalli_gator", name: "Kalli_gAtor", points: 20 }] },

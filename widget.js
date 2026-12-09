@@ -3,9 +3,7 @@
 
   const cfg = window.FAELYN_WIDGET_CONFIG || {};
   const channel = String(cfg.channel || "").toLowerCase().replace(/^#/, "").trim();
-  const RAW_PREFIX = String(cfg.commandPrefix ?? "!f-").trim().toLowerCase();
-  const BAD_PREFIX = /^[/.]/.test(RAW_PREFIX);
-  const PREFIX = !RAW_PREFIX || BAD_PREFIX ? "!f-" : RAW_PREFIX;
+  const PREFIX = "!f-";
   const STORE_KEY = "faelyn-widget:" + channel;
   const AUTH_KEY = "faelyn-widget-auth:" + channel;
   const params = new URLSearchParams(location.search);
@@ -26,7 +24,7 @@
 
   const cfgLangs = validLangs(cfg.languages ?? cfg.language);
   const cv = cfg.views || {};
-  const cfgViews = { tasks: !!cv.tasks, challenges: !!cv.challenges, requests: !!cv.requests, thanks: !!cv.thanks, chat: !!cv.chat };
+  const cfgViews = { tasks: !!cv.tasks, challenges: !!cv.challenges, requests: !!cv.requests, thanks: !!cv.thanks, chat: !!cv.chat, notes: !!cv.notes };
   const cfgGroup = cv.groupChallengesBy === "user" ? "user" : "challenge";
   const cfgSig = JSON.stringify([cfgLangs, cfg.checkmark !== false, !!cfg.strikethrough, cfgViews, cfgGroup]);
   let state = load();
@@ -45,15 +43,21 @@
   state.seenUsers ||= [];
   state.presets ||= {};
   const liveSig = JSON.stringify([cfg.whoCanUse, (cfg.fun || {}).whoCanUse, (cfg.fun || {}).displaySeconds, (cfg.fun || {}).soundMinUsers,
-    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed]);
+    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed, (cfg.requests || {}).maxPerUser]);
   if (state.liveSig !== liveSig) {
-    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed"]) delete state[k];
+    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed", "reqMaxPerUser"]) delete state[k];
     state.liveSig = liveSig;
   }
   const WHO = ["everyone", "subs", "vips", "mods"];
   const whoArg = (v) => (v === "all" ? "everyone" : WHO.includes(v) ? v : null);
   state.groupBy ||= cfgGroup;
   state.challenges ||= [];
+  const notes = window.FaelynWidgetNotes({ getState: () => state, changed: () => changed() });
+  const notesSig = JSON.stringify(cfg.notes || {});
+  if (state.notesCfg !== notesSig) {
+    notes.loadConfig(cfg.notes);
+    state.notesCfg = notesSig;
+  }
   if (state.titleCfg !== (cfg.title || "")) {
     state.title = null;
     state.titleCfg = cfg.title || "";
@@ -73,12 +77,45 @@
     userSort,
     fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
   });
+  const thanksCfg = cfg.thanks || {};
+  const followersOn = () => thanksCfg.followers !== false;
   const thanks = window.FaelynWidgetThanks({
     getState: () => state,
     changed: () => changed(),
     normArg: (w) => normArg(w),
+    ui: (k, v) => ui(k, v),
+    followersOn,
     fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
   });
+
+  // Thanks: subscribers are known from their chat badge; anyone else who chats during the live is
+  // asked to Twitch once per stream (needs the moderator:read:followers scope, bot = streamer or mod).
+  const followChecked = new Map();
+  const followerScope = () => PLAYGROUND || auth.scopes.includes("moderator:read:followers");
+
+  async function isFollower(msg) {
+    if (PLAYGROUND) return !!msg.follower;
+    try {
+      const res = await helix("GET", `channels/followers?broadcaster_id=${auth.broadcasterId}&user_id=${encodeURIComponent(msg.userId)}`);
+      return !!(res && res.data && res.data.length);
+    } catch (e) {
+      console.warn("faelyn-widget: follower check failed (is the bot the streamer or a moderator?)", e);
+      return false;
+    }
+  }
+
+  function thanksInput(msg) {
+    if (msg.panel || !msg.badges || !liveStreamId) return;
+    if (thanks.markPresent(msg, liveStreamId)) return changed();
+    if (!followersOn() || !followerScope() || thanks.isPresent(msg.userId)) return;
+    if (msg.userId === auth.broadcasterId || (auth.userId && msg.userId === auth.userId)) return;
+    const key = liveStreamId + ":" + msg.userId;
+    if (followChecked.has(key)) return;
+    if (followChecked.size > 5000) followChecked.clear();
+    followChecked.set(key, true);
+    const stream = liveStreamId;
+    isFollower(msg).then((yes) => { if (yes && thanks.markPresent(msg, stream, "follower")) changed(); });
+  }
   const chatCfg = cfg.chatView || {};
   const CHAT_IGNORE = new Set((chatCfg.ignoreUsers ?? ["nightbot", "streamelements", "streamlabs", "moobot", "fossabot"])
     .map((x) => String(x).toLowerCase().replace(/^@/, "")));
@@ -109,8 +146,11 @@
     }
   }
 
+  const reqCfg = cfg.requests || {};
   const requests = window.FaelynWidgetRequests({
     getState: () => state,
+    maxPerUser: () => Math.round(state.reqMaxPerUser || clampNum(reqCfg.maxPerUser, 1, 20, 1)),
+    setMaxPerUser: (n) => { state.reqMaxPerUser = n; },
     changed: () => changed(),
     normArg: (w) => normArg(w),
     ui: (k, v) => ui(k, v),
@@ -137,10 +177,10 @@
       lang: state.langs[0],
     };
   }
-  const VIEW_ORDER = ["tasks", "challenges", "requests", "thanks", "chat"];
-  const VIEW_LABELS = { tasks: "viewTasks", challenges: "viewChallenges", requests: "viewRequests", thanks: "viewThanks", chat: "viewChat" };
-  const VIEW_EMPTY = { tasks: "emptyList", challenges: "noChallenges", requests: "noRequests", thanks: "noThanks", chat: "noChat" };
-  const VIEW_ARGS = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat" };
+  const VIEW_ORDER = ["tasks", "challenges", "requests", "thanks", "chat", "notes"];
+  const VIEW_LABELS = { tasks: "viewTasks", challenges: "viewChallenges", requests: "viewRequests", thanks: "viewThanks", chat: "viewChat", notes: "viewNotes" };
+  const VIEW_EMPTY = { tasks: "emptyList", challenges: "noChallenges", requests: "noRequests", thanks: "noThanks", chat: "noChat", notes: "noNotes" };
+  const VIEW_ARGS = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat", notesView: "notes" };
   const MAX_AREAS = 6;
   const lc = cfg.layout || {};
 
@@ -177,22 +217,55 @@
 
   let panelActive = false;
   const langPool = () => (panelActive ? [...new Set([...state.langs, ...Object.keys(LANGS)])] : state.langs);
+  // Languages whose command words are understood: the enabled ones, plus English always.
+  const wordPool = () => [...new Set([...langPool(), ...(LANGS.en ? ["en"] : [])])];
 
-  function lookupCommand(word, userId) {
-    const hits = [];
-    for (const lang of langPool()) {
-      for (const [cmd, words] of Object.entries(P(lang).commands)) {
-        if (words.some((w) => w.toLowerCase() === word)) hits.push({ cmd, lang });
-      }
+  const CMDS = window.FAELYN_WIDGET_COMMANDS || {};
+  const CATS = Object.keys(CMDS);
+  const shortcuts = cfg.shortcuts || {};
+  const CAT_SHORT = {};
+  for (const [k, v] of Object.entries(shortcuts.categories || {})) if (CMDS[v] || v === "help") CAT_SHORT[String(k).toLowerCase()] = v;
+  const ACT_SHORT = {};
+  for (const [k, v] of Object.entries(shortcuts.actions || {})) ACT_SHORT[String(k).toLowerCase()] = [].concat(v).map(String);
+  const hasWord = (map, key, w) => ((map || {})[key] || []).some((x) => x.toLowerCase() === w);
+  const catActions = (cat) => (CMDS[cat] ? { ...CMDS[cat].actions, ...(CMDS[cat].config ? { config: CMDS[cat].config } : {}), help: {} } : {});
+  const actShortcut = (cat, aw) => (ACT_SHORT[aw] || []).find((k) => k in catActions(cat)) || null;
+
+  function categoryOf(cw) {
+    for (const l of wordPool()) for (const k of [...CATS, "help"]) if (hasWord(P(l).categories, k, cw)) return k;
+    return CAT_SHORT[cw] || null;
+  }
+
+  // "tasks-add" (or a shortcut such as "t-a") → { cat, action, lang, unique }. action "" = the category
+  // alone, null = an unknown action. lang: the language of the words used (or the user's last one).
+  function parseCommand(word, userId) {
+    const parts = word.split("-");
+    if (parts.length > 2 || !parts[0]) return null;
+    const [cw, aw = ""] = parts;
+    const pool = wordPool();
+    const cat = categoryOf(cw);
+    if (!cat) return null;
+    let langs = pool.filter((l) => hasWord(P(l).categories, cat, cw));
+    if (!langs.length) langs = pool;
+    let action = "";
+    if (aw && cat === "help") action = aw;
+    else if (aw) {
+      const acts = Object.keys(catActions(cat)).filter(Boolean);
+      action = acts.find((k) => pool.some((l) => hasWord(P(l).actions, k, aw))) || actShortcut(cat, aw);
+      const actLangs = action ? pool.filter((l) => hasWord(P(l).actions, action, aw)) : [];
+      const both = langs.filter((l) => actLangs.includes(l));
+      if (both.length) langs = both;
     }
-    if (hits.length < 2) return hits[0] ? { ...hits[0], unique: true } : null;
     const last = state.users[userId] && state.users[userId].lang;
-    return hits.find((h) => h.lang === last) || hits[0];
+    langs = langs.filter((l) => langPool().includes(l));
+    if (!langs.length) langs = state.langs;
+    const unique = langs.length === 1;
+    return { cat, action, lang: unique ? langs[0] : langs.includes(last) ? last : langs[0], unique };
   }
 
   function normArg(w) {
     const lw = String(w || "").toLowerCase();
-    for (const lang of langPool()) {
+    for (const lang of wordPool()) {
       for (const [arg, words] of Object.entries(P(lang).args)) {
         if (words.some((x) => x.toLowerCase() === lw)) return arg;
       }
@@ -290,7 +363,7 @@
 
   async function handle(msg) {
     const text = (msg.text || "").trim();
-    if (!msg.panel && msg.badges && thanks.markPresent(msg, liveStreamId)) changed();
+    thanksInput(msg);
     chatInput(msg, text);
     if (msg.badges) { mentionInput(msg, text); smileyInput(msg, text); trackMessage(msg, text); }
     if (!text.toLowerCase().startsWith(PREFIX)) {
@@ -301,29 +374,50 @@
     const body = text.slice(PREFIX.length);
     const sp = body.indexOf(" ");
     const word = (sp < 0 ? body : body.slice(0, sp)).toLowerCase();
-    const arg = sp < 0 ? "" : body.slice(sp + 1).trim();
+    let arg = sp < 0 ? "" : body.slice(sp + 1).trim();
     if (!word) return;
-    const found = lookupCommand(word, msg.userId);
+    const found = parseCommand(word, msg.userId);
     if (!found) return;
-    if (!found.unique) {
-      const next = (arg.split(/\s+/)[0] || "").toLowerCase();
-      const hits = state.langs.filter((l) => Object.values(P(l).args).some((ws) => ws.some((w) => w.toLowerCase() === next)));
-      if (hits.length === 1) Object.assign(found, { lang: hits[0], unique: true });
-    }
     if (msg.panel && !state.langs.includes(found.lang)) found.lang = state.langs[0];
-    const { cmd, lang } = found;
+    if (cfg.replyInFirstLanguage) found.lang = state.langs[0];
+    const { cat, lang } = found;
 
     const role = roleOf(msg);
     const reply = msg.panel ? () => {} : (key, vars) => queueReply(msg.id, fill(P(lang).messages[key] || key, vars));
     reply.inLang = msg.panel ? () => {} : (l, key, vars) => queueReply(msg.id, fill(P(l).messages[key] || key, vars));
-    if (cmd === "request" || cmd === "unrequest") {
+    if (cat === "help") return sendHelp(msg, role, lang, categoryOf(String(found.action || arg.split(/\s+/)[0]).toLowerCase()));
+    const def = CMDS[cat];
+    const action = found.action === "" ? def.default : found.action;
+    if (action === null || action === "help") return sendHelp(msg, role, lang, cat);
+    let spec = def.actions[action];
+    if (action === "config") {
+      const c = def.config;
+      const toks = arg.split(/\s+/).filter(Boolean);
+      const opt = normArg(toks[0] || "");
+      if (!toks.length) {
+        if (![c.toggle, ...Object.values(c.options || {})].some((x) => allows(role, x.who))) return;
+        return reply("configState", { name: P(lang).categoryLabels[cat], state: P(lang).args[configOn(cat) ? "on" : "off"][0] });
+      }
+      if (c.options && c.options[opt]) { spec = c.options[opt]; arg = toks.slice(1).join(" "); }
+      else if (opt === "on" || opt === "off" || (c.toggle.number && /^\d+$/.test(toks[0]))) spec = c.toggle;
+      else return sendHelp(msg, role, lang, cat);
+      if (spec === c.toggle && spec.cmd === "mode" && !spec.number && (opt === "on" || opt === "off")) {
+        if (!allows(role, spec.who)) return;
+        state.views[cat] = opt === "on";
+        changed();
+        return reply("configState", { name: P(lang).categoryLabels[cat], state: P(lang).args[opt][0] });
+      }
+    }
+    if (!spec || !allows(role, spec.who)) return;
+    if (spec.pre) arg = (P(lang).args[spec.pre][0] + " " + arg).trim();
+    const cmd = spec.cmd;
+    if (cmd.startsWith("req:")) {
       const ru = touchUser(msg, role);
       if (found.unique) ru.lang = lang;
-      if (cmd === "unrequest") return requests.cancel({ u: ru, reply });
       const announce = (key, vars) => queueReply(null, fill(P(lang).messages[key] || key, vars));
-      return requests.handle({ arg, role, u: ru, reply, announce });
+      return requests.run(cmd.slice(4), { arg, role, u: ru, reply, announce });
     }
-    if (cmd === "help") return sendHelp(msg, role, lang);
+    if (cmd.startsWith("notes:")) return notes.run(cmd.slice(6), { arg, reply });
     if (cmd === "layout") return role.admin ? layoutCommand(arg, lang, reply) : undefined;
     if (cmd === "preset") return role.admin ? presetCommand(arg, reply) : undefined;
     if (cmd === "access") {
@@ -743,22 +837,75 @@
     if (reaction) reactionTimer = setTimeout(nextReaction, Math.max(0.3, Number(state.reactSeconds ?? fun.displaySeconds ?? 5)) * 1000);
   }
 
-  function sendHelp(msg, role, lang) {
-    const allowed = canUse(role, msg.login);
-    const m = P(lang).messages;
-    const sections = [m.helpIntro];
-    if (role.mod || (allowed && state.views.tasks)) sections.push(m.helpTasks);
-    if (role.admin || (allowed && state.views.challenges)) sections.push(m.helpChallenges);
-    sections.push(m.helpRequests);
-    if (state.views.thanks) sections.push(m.helpThanks);
-    if (funOn() && funAllowed(role, msg.login)) sections.push(m.helpFun);
-    if (role.mod) sections.push(m.helpMods);
-    if (role.admin) sections.push(m.helpAdmin, m.helpPomo);
+  const allows = (role, who) => who === "all" || (who === "mod" ? role.mod : who === "admin" ? role.admin : false);
+
+  function configOn(cat) {
+    if (cat === "reactions") return funOn();
+    if (cat === "pomo") return !!state.pomo.enabled;
+    return !!state.views[cat];
+  }
+
+  // Whether a viewer can use a category's "all" actions right now (hidden views ignore them).
+  function viewerCan(cat, role, login) {
+    switch (cat) {
+      case "tasks": return canUse(role, login) && !!state.views.tasks;
+      case "challenges": return canUse(role, login) && !!state.views.challenges;
+      case "thanks": return !!state.views.thanks;
+      case "reactions": return funOn() && funAllowed(role, login);
+      default: return true;
+    }
+  }
+
+  // The help entries of a category this user can use, by who may use them.
+  function helpEntries(cat, role, login, lang) {
+    const L = P(lang);
+    const hints = L.helpHints || {};
+    const def = CMDS[cat];
+    const word = (k) => ((L.actions || {})[k] || [k])[0];
+    const shorts = (k) => Object.keys(ACT_SHORT).filter((sc) => actShortcut(cat, sc) === k).map((sc) => "/" + sc).join("");
+    const catWord = (L.categories[cat] || [cat])[0];
+    const out = { all: [], mod: [], admin: [] };
+    const add = (who, text) => out[who].push(text.replace(/\s+/g, " ").trim());
+    for (const [k, spec] of Object.entries(def.actions)) {
+      const hint = (role.mod && hints[cat + "." + k + ".mod"]) || hints[cat + "." + k] || "";
+      add(spec.who, k ? `${word(k)}${shorts(k)} ${hint}` : `${PREFIX}${catWord} ${hint}`);
+    }
+    if (def.config) {
+      // The config shortcut is shown once, on the first config entry.
+      let first = true;
+      const cw = (who) => (first && allows(role, who) ? ((first = false), word("config") + shorts("config")) : word("config"));
+      const t = def.config.toggle;
+      add(t.who, `${cw(t.who)} ${hints[cat + ".config"] || ""}`);
+      for (const [opt, spec] of Object.entries(def.config.options || {})) add(spec.who, `${cw(spec.who)} ${L.args[opt][0]} ${hints[cat + ".config." + opt] || ""}`);
+    }
+    if (!(viewerCan(cat, role, login) || role.admin || (role.mod && out.mod.length))) out.all = [];
+    if (!role.mod) out.mod = [];
+    if (!role.admin) out.admin = [];
+    return out;
+  }
+
+  // Help with no category: the categories this user can use. With one: its actions, written after
+  // "{p}<category>-", split over as few chat messages as fit.
+  function sendHelp(msg, role, lang, cat) {
+    const L = P(lang);
+    const m = L.messages;
+    const catShort = (c) => Object.keys(CAT_SHORT).find((k) => CAT_SHORT[k] === c);
+    const e = cat && CMDS[cat] ? helpEntries(cat, role, msg.login, lang) : null;
+    if (!e || !(e.all.length + e.mod.length + e.admin.length)) {
+      const names = CATS.filter((c) => { const x = helpEntries(c, role, msg.login, lang); return x.all.length + x.mod.length + x.admin.length; })
+        .map((c) => (L.categories[c] || [c])[0] + (catShort(c) ? ` (${catShort(c)})` : ""));
+      return queueReply(msg.id, fill(m.helpIntro, { topics: names.join(", ") }));
+    }
+    const sc = catShort(cat);
+    let text = `${L.categoryLabels[cat]} (${PREFIX}${(L.categories[cat] || [cat])[0]}-${sc ? ` ${m.helpOr} ${PREFIX}${sc}-` : ""}): `;
+    text += [e.all.join(" · "), e.mod.length ? `${m.helpMods}: ${e.mod.join(" · ")}` : "", e.admin.length ? `${m.helpAdmin}: ${e.admin.join(" · ")}` : ""]
+      .filter(Boolean).join(" | ");
     const chunks = [];
-    for (const sec of sections.map((x) => fill(x, {}))) {
+    const pieces = text.split(/( · | \| )/);
+    for (let i = 0; i < pieces.length; i += 2) {
       const last = chunks.length - 1;
-      if (last >= 0 && chunks[last].length + sec.length + 3 <= 480) chunks[last] += " | " + sec;
-      else chunks.push(sec);
+      if (last >= 0 && chunks[last].length + pieces[i].length + 3 <= 480) chunks[last] += pieces[i - 1] + pieces[i];
+      else chunks.push(pieces[i]);
     }
     for (const c of chunks) queueReply(msg.id, c);
   }
@@ -875,7 +1022,8 @@
     const sub = parts.length ? normArg(parts[0]) : "";
     const raw = (parts[0] || "").toLowerCase();
     const matching = state.langs.filter((l) => Object.values(P(l).args).some((ws) => ws.some((w) => w.toLowerCase() === raw)));
-    const lang = matching.length === 1 && !panelActive ? matching[0] : state.langs.includes(p.lang) ? p.lang : state.langs.includes(cmdLang) ? cmdLang : state.langs[0];
+    const lang = cfg.replyInFirstLanguage ? state.langs[0]
+      : matching.length === 1 && !panelActive ? matching[0] : state.langs.includes(p.lang) ? p.lang : state.langs.includes(cmdLang) ? cmdLang : state.langs[0];
     const reply = (key, vars) => baseReply.inLang(lang, key, vars);
     const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
     p.lang = lang;
@@ -1054,23 +1202,42 @@
     if (/^[/.]/.test(t)) t = "▸ " + t;
     if (t.length > 490) t = t.slice(0, 487) + "...";
     sendQueue.push(parentId ? { message: t, reply_parent_message_id: parentId } : { message: t });
+    pumpReplies();
   }
 
-  setInterval(async () => {
-    const m = sendQueue.shift();
-    if (!m) return;
+  // Twitch lets an account send 20 chat messages per 30 s, or 100 when it is the broadcaster, a
+  // moderator or a VIP of the channel. botElevated is learnt from the badges of the bot's own messages.
+  let botElevated = false;
+  let lastSentAt = 0;
+  let pumping = false;
+  const replyGapMs = () => (botElevated || (auth.userId && auth.userId === auth.broadcasterId) ? 400 : 1600);
+
+  // Sends at once when idle; the gap only spaces out the messages that follow each other.
+  async function pumpReplies() {
+    if (pumping) return;
+    pumping = true;
     try {
-      const res = await helix("POST", "chat/messages", {
-        broadcaster_id: auth.broadcasterId, sender_id: auth.userId, ...m,
-      });
-      const d = res && res.data && res.data[0];
-      if (d && !d.is_sent) console.warn("faelyn-widget: reply dropped", d.drop_reason);
-      if (d && d.message_id) {
-        sentIds.add(d.message_id);
-        if (sentIds.size > 200) sentIds.delete(sentIds.values().next().value);
+      while (sendQueue.length) {
+        const wait = lastSentAt + replyGapMs() - Date.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        const m = sendQueue.shift();
+        lastSentAt = Date.now();
+        try {
+          const res = await helix("POST", "chat/messages", {
+            broadcaster_id: auth.broadcasterId, sender_id: auth.userId, ...m,
+          });
+          const d = res && res.data && res.data[0];
+          if (d && !d.is_sent) console.warn("faelyn-widget: reply dropped", d.drop_reason);
+          if (d && d.message_id) {
+            sentIds.add(d.message_id);
+            if (sentIds.size > 200) sentIds.delete(sentIds.values().next().value);
+          }
+        } catch (e) { console.warn("faelyn-widget: reply failed", e); }
       }
-    } catch (e) { console.warn("faelyn-widget: reply failed", e); }
-  }, 1600);
+    } finally {
+      pumping = false;
+    }
+  }
 
   const seen = new Set();
   let socket = null;
@@ -1152,6 +1319,9 @@
       if (seen.size > 500) seen.delete(seen.values().next().value);
       const e = m.payload.event;
       if (e.source_broadcaster_user_id && e.source_broadcaster_user_id !== e.broadcaster_user_id) return;
+      if (auth.userId && e.chatter_user_id === auth.userId) {
+        botElevated = (e.badges || []).some((b) => ["broadcaster", "moderator", "vip"].includes(b.set_id));
+      }
       handle({
         id: e.message_id,
         userId: e.chatter_user_id,
@@ -1385,7 +1555,8 @@
         done: taskUsers.reduce((n, u) => n + u.tasks.filter((t) => t.done).length, 0),
       },
       requests: state.requests.map((r, i) => ({ n: i + 1, text: r.text, name: nameOf(r.userId, r.name) })),
-      thanks: { ...thanks.summary(), live: !!liveStreamId },
+      thanks: { ...thanks.summary(), live: !!liveStreamId, followersMode: followersOn() ? (followerScope() ? "on" : "noScope") : "off" },
+      notes: notes.summary(),
       chatCount: chatCount(),
       layout: state.layout,
       groups: areaGroups(),
@@ -1424,6 +1595,7 @@
         if (m.kind === "hello") schedulePanelState();
         else if (m.kind === "cmd") runPanelCommand(m.cmd);
         else if (m.kind === "inbox") inboxAction(m);
+        else if (m.kind === "notes") notes.panelAction(m);
         else if (m.kind === "presetImport") bridge.send({ kind: "presetImported", reqId: m.reqId, result: presetImport(m.text) });
         else if (m.kind === "history") bridge.send({ kind: "historyResult", reqId: m.reqId, items: historyQuery(m) });
       },
@@ -1491,6 +1663,7 @@
       case "requests": return requests.render(root);
       case "thanks": return thanks.render(root);
       case "chat": return chatView.render(root);
+      case "notes": return notes.render(root);
       default: return 0;
     }
   }
@@ -1498,7 +1671,7 @@
   function renderAreaTexts() {
     const t = P(displayLang()).ui;
     for (const a of areas) {
-      const label = a.current ? t[VIEW_LABELS[a.current]] : "";
+      const label = a.current === "notes" ? notes.label() || t.viewNotes : a.current ? t[VIEW_LABELS[a.current]] : "";
       if (a.label.textContent !== label) a.label.textContent = label;
       a.label.hidden = !label;
       a.empty.textContent = a.current ? fill(t[VIEW_EMPTY[a.current]], {}) : "";
@@ -1580,6 +1753,8 @@
       soundMinUsers: state.soundMinUsers ?? null, smileyList: Array.isArray(state.smileyList) ? state.smileyList : null,
       inboxQuestions: typeof state.inboxQuestions === "boolean" ? state.inboxQuestions : null,
       bgColor: state.bgColor || null, bgOpacity: typeof state.bgOpacity === "number" ? state.bgOpacity : null, scrollSpeed: state.scrollSpeed || null,
+      reqMaxPerUser: state.reqMaxPerUser || null,
+      notesShow: (state.notes && state.notes.current) || null,
     }));
   }
 
@@ -1621,6 +1796,8 @@
     if ("bgColor" in s) state.bgColor = s.bgColor && parseHex(s.bgColor) ? s.bgColor : null;
     if ("bgOpacity" in s) state.bgOpacity = typeof s.bgOpacity === "number" ? Math.min(1, Math.max(0, s.bgOpacity)) : null;
     if ("scrollSpeed" in s) state.scrollSpeed = s.scrollSpeed ? Math.round(clampNum(s.scrollSpeed, 1, 500, 25)) : null;
+    if (s.notesShow) notes.show(s.notesShow);
+    if ("reqMaxPerUser" in s) state.reqMaxPerUser = s.reqMaxPerUser ? Math.round(clampNum(s.reqMaxPerUser, 1, 20, 1)) : null;
     applyTheme();
     return true;
   }
@@ -1799,12 +1976,14 @@
     const m = ev.data || {};
     if (m.fw === "chat" && m.user) {
       const u = m.user;
-      handle({ id: "pg" + Date.now() + Math.random(), userId: u.id, login: u.login, name: u.name, color: u.color || "",
+      handle({ id: "pg" + Date.now() + Math.random(), userId: u.id, login: u.login, name: u.name, color: u.color || "", follower: !!u.follower,
         badges: new Set(u.badges || []), text: String(m.text || "") }).catch((e) => console.error(e));
     } else if (m.fw === "panel") {
       runPanelCommand(m.cmd);
     } else if (m.fw === "presetImport") {
       window.parent.postMessage({ fw: "presetImported", reqId: m.reqId, result: presetImport(m.text) }, "*");
+    } else if (m.fw === "notes") {
+      notes.panelAction(m);
     } else if (m.fw === "inbox") {
       inboxAction(m);
     } else if (m.fw === "history") {
@@ -1829,37 +2008,38 @@
     ];
     if (state.views.challenges) challenges.seedSample(people, state.langs[0]);
     if (state.views.requests) requests.seedSample(people, state.langs[0]);
+    if (state.views.notes) notes.seedSample(state.langs[0]);
     if (state.views.thanks) thanks.seedSample(people);
     if (state.views.chat) chatView.seedSample(people, state.langs[0]);
     render();
     const lines = {
       en: [
-        [0, "!task Finish the overlay; Answer emails"],
-        [1, "!task Study chapter 4"],
-        [2, "!task Laundry; Read 20 pages"],
-        [1, "!done"],
-        [0, "!done 1"],
-        [2, "!done 2"],
-        [1, "!task Practice guitar"],
-        [3, "!task Review flashcards; Write intro; Drink water"],
-        [3, "!done 3"],
-        [2, "!cleanup"],
-        [3, "!done 1"],
-        [0, "!task Reply to mods"],
+        [0, "!tasks-add Finish the overlay; Answer emails"],
+        [1, "!tasks-add Study chapter 4"],
+        [2, "!tasks-add Laundry; Read 20 pages"],
+        [1, "!tasks-done"],
+        [0, "!tasks-done 1"],
+        [2, "!tasks-done 2"],
+        [1, "!tasks-add Practice guitar"],
+        [3, "!tasks-add Review flashcards; Write intro; Drink water"],
+        [3, "!tasks-done 3"],
+        [2, "!tasks-clean"],
+        [3, "!tasks-done 1"],
+        [0, "!tasks-add Reply to mods"],
       ],
       fr: [
-        [0, "!tache Finir l'overlay; Répondre aux mails"],
-        [1, "!tache Réviser le chapitre 4"],
-        [2, "!tache Lessive; Lire 20 pages"],
-        [1, "!fait"],
-        [0, "!fait 1"],
-        [2, "!fait 2"],
-        [1, "!tache Travailler la guitare"],
-        [3, "!tache Revoir les fiches; Écrire l'intro; Boire de l'eau"],
-        [3, "!fait 3"],
-        [2, "!nettoyer"],
-        [3, "!fait 1"],
-        [0, "!tache Répondre aux modos"],
+        [0, "!taches-ajout Finir l'overlay; Répondre aux mails"],
+        [1, "!taches-ajout Réviser le chapitre 4"],
+        [2, "!taches-ajout Lessive; Lire 20 pages"],
+        [1, "!taches-fait"],
+        [0, "!taches-fait 1"],
+        [2, "!taches-fait 2"],
+        [1, "!taches-ajout Travailler la guitare"],
+        [3, "!taches-ajout Revoir les fiches; Écrire l'intro; Boire de l'eau"],
+        [3, "!taches-fait 3"],
+        [2, "!taches-nettoyer"],
+        [3, "!taches-fait 1"],
+        [0, "!taches-ajout Répondre aux modos"],
       ],
     };
     const langOf = (p) => {
@@ -1871,19 +2051,19 @@
       people.push({ userId: "5", login: "longname", name: "SuperLongUserNameWithoutAnySpaces_2026", color: "#F1C40F", badges: new Set() });
       const fr = langOf(4) === "fr";
       script.push(fr
-        ? [4, "!tache Écrire l'introduction de la dissertation d'histoire sur la révolution industrielle; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/un/tres/long/chemin/sans/espaces"]
-        : [4, "!task Write the introduction of the history essay about the industrial revolution; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/a/very/long/path/without/spaces"]);
-      script.push([4, fr ? "!fait 2" : "!done 2"]);
+        ? [4, "!taches-ajout Écrire l'introduction de la dissertation d'histoire sur la révolution industrielle; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/un/tres/long/chemin/sans/espaces"]
+        : [4, "!tasks-add Write the introduction of the history essay about the industrial revolution; aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; https://example.com/a/very/long/path/without/spaces"]);
+      script.push([4, fr ? "!taches-fait 2" : "!tasks-done 2"]);
     }
     script = [...script.slice(0, 10), ...script.slice(12)];
     if (state.views.challenges) {
       people.push({ userId: "0", login: "host", name: "host", color: "", badges: new Set(["broadcaster"]) });
       const host = people.length - 1;
       script.push(
-        [host, "!points @azalia958 1 +3"],
-        [host, "!points @mevdione 2 +25"],
-        [host, "!points @kalli_gator 1 +30"],
-        [host, "!points @julichan 3 +4"],
+        [host, "!challenges-points @azalia958 1 +3"],
+        [host, "!challenges-points @mevdione 2 +25"],
+        [host, "!challenges-points @kalli_gator 1 +30"],
+        [host, "!challenges-points @julichan 3 +4"],
       );
     }
     let i = 0;
@@ -1927,7 +2107,6 @@
       if (params.has("title")) cfg.title = params.get("title");
     }
     applyTheme();
-    if (BAD_PREFIX) configWarnings.push({ key: "badPrefix", vars: { prefix: RAW_PREFIX } });
     renderStatus();
     startLanguageRotation();
     setInterval(pomoTick, 250);
@@ -1959,7 +2138,7 @@
       const vs = params.has("views") ? params.get("views").split(",") : ["tasks"];
       state = {
         seq: 0, langs, check: flag("check", state.check), strike: flag("strike", state.strike), cfgSig, pomo, users: {},
-        views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat") },
+        views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat"), notes: vs.includes("notes") },
         requests: [],
         groupBy: params.get("group") === "user" ? "user" : "challenge", challenges: [],
       };

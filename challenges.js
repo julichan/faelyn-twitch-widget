@@ -51,7 +51,7 @@ window.FaelynWidgetChallenges = (api) => {
           api.changed();
           return reply("groupSet", { group: t[st.groupBy === "user" ? "groupUser" : "groupChallenge"] });
         }
-        const key = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat" }[what];
+        const key = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat", notesView: "notes" }[what];
         if (!key) return;
         const num = tokens.slice(1).map(Number).find((n) => Number.isInteger(n) && n > 0);
         if (key === "chat" && num) {

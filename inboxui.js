@@ -63,7 +63,7 @@ window.FaelynInboxUI = (opts) => {
     b.onclick = () => opts.send({ kind: "cmd", cmd: `${cmd} ${on ? "off" : "on"}` });
     return { row: r, set(v, offText) { on = v; b.textContent = v ? "● " + T.on : "○ " + T.off; b.style.opacity = v ? "1" : ".75"; note.textContent = v ? "" : offText; } };
   };
-  const inboxSwitch = switchRow("inbox");
+  const inboxSwitch = switchRow("settings-inbox");
   const inboxBody = el("div");
   ibox.append(inboxSwitch.row, inboxBody);
   const top = el("div", "ib-row");
@@ -149,7 +149,7 @@ window.FaelynInboxUI = (opts) => {
   let historySwitch = null;
   let historyBody = null;
   if (hbox) {
-    historySwitch = switchRow("history");
+    historySwitch = switchRow("settings-history");
     historyBody = el("div");
     hbox.append(historySwitch.row, historyBody);
     const row = el("div", "ib-row");

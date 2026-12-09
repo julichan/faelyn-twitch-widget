@@ -1,17 +1,17 @@
 window.FaelynLayoutEditor = (container, opts) => {
   "use strict";
 
-  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat"];
+  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat", "notes"];
   const T = {
     en: {
       areas: "Areas", stacked: "Stacked", side: "Side by side", tray: "Automatic (drop here)", auto: "placed automatically",
       fixed: "always in this area", off: "off", hint: "Drag the lines between areas to resize. Drag a view into an area to keep it there.",
-      tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", empty: "empty",
+      tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", notes: "Notes", empty: "empty",
     },
     fr: {
       areas: "Zones", stacked: "Empilées", side: "Côte à côte", tray: "Automatique (dépose ici)", auto: "placée automatiquement",
       fixed: "toujours dans cette zone", off: "désactivée", hint: "Glisse les lignes entre les zones pour les redimensionner. Glisse une vue dans une zone pour l'y garder.",
-      tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", empty: "vide",
+      tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", notes: "Notes", empty: "vide",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
 
@@ -75,11 +75,11 @@ window.FaelynLayoutEditor = (container, opts) => {
     const top = el("div", "le-row");
     top.append(el("span", "", T.areas));
     const minus = el("button", "", "−");
-    minus.onclick = () => L.count > 1 && opts.send(`layout ${L.count - 1}`);
+    minus.onclick = () => L.count > 1 && opts.send(`layout-areas ${L.count - 1}`);
     const plus = el("button", "", "+");
-    plus.onclick = () => L.count < 6 && opts.send(`layout ${L.count + 1}`);
+    plus.onclick = () => L.count < 6 && opts.send(`layout-areas ${L.count + 1}`);
     const dir = el("button", "", L.direction === "columns" ? T.side : T.stacked);
-    dir.onclick = () => opts.send(`layout ${L.direction === "columns" ? "rows" : "columns"}`);
+    dir.onclick = () => opts.send(`layout-${L.direction === "columns" ? "rows" : "columns"}`);
     top.append(minus, el("b", "", String(L.count)), plus, dir);
     root.append(top);
 
@@ -139,7 +139,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       busy = false;
-      opts.send(`layout sizes ${sizes.map((x) => Math.round(x * 10) / 10).join(" ")}`);
+      opts.send(`layout-sizes ${sizes.map((x) => Math.round(x * 10) / 10).join(" ")}`);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -169,7 +169,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       busy = false;
       if (target) {
         target.classList.remove("drop");
-        opts.send(target.classList.contains("le-tray") ? `layout ${view} auto` : `layout ${view} ${Number(target.dataset.i) + 1}`);
+        opts.send(target.classList.contains("le-tray") ? `layout-place ${view} auto` : `layout-place ${view} ${Number(target.dataset.i) + 1}`);
       }
       render();
     };
