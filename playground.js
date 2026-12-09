@@ -30,6 +30,15 @@
         ["Title", "streamer", "!settings-title Study with me", "!settings-title off", "Set", "Default"],
         ["Title from config", "streamer", "!settings-title reset"],
       ]],
+      ["Extra windows (shown under the main one, like more OBS sources)", [
+        ["Window “right”: chat + notes", "streamer", "!windows-views right chat notes", "!windows-remove right", "Create", "Remove"],
+        ["Right window: + tasks / − tasks", "streamer", "!windows-views right +tasks", "!windows-views right -tasks", "+ Tasks", "− Tasks"],
+        ["Right window: 2 areas / 1", "streamer", "!layout-areas 2 right", "!layout-areas 1 right", "2", "1"],
+        ["Right window: stacked / side by side", "streamer", "!layout-rows right", "!layout-columns right", "Stacked", "Side"],
+        ["Right window title", "streamer", "!windows-title right on", "!windows-title right off"],
+        ["Right window pomodoro", "streamer", "!windows-pomo right on", "!windows-pomo right off"],
+        ["List windows", "streamer", "!windows"],
+      ]],
       ["Tasks", [
         ["Add two tasks", "viewer", "!tasks-add Read chapter 3; Drink water"], ["Add a task", "sub", "!tasks-add Finish my essay"],
         ["Add a task (shortcut)", "viewer", "!t-a Read 10 pages"],
@@ -107,6 +116,15 @@
         ["Titre", "streamer", "!reglages-titre Révisions du soir", "!reglages-titre non", "Mettre", "Par défaut"],
         ["Titre de config", "streamer", "!reglages-titre défaut"],
       ]],
+      ["Fenêtres en plus (affichées sous la principale, comme d'autres sources OBS)", [
+        ["Fenêtre « droite » : chat + notes", "streamer", "!fenetres-vues droite chat notes", "!fenetres-suppr droite", "Créer", "Supprimer"],
+        ["Fenêtre droite : + tâches / − tâches", "streamer", "!fenetres-vues droite +taches", "!fenetres-vues droite -taches", "+ Tâches", "− Tâches"],
+        ["Fenêtre droite : 2 zones / 1", "streamer", "!dispo-zones 2 droite", "!dispo-zones 1 droite", "2", "1"],
+        ["Fenêtre droite : empilées / côte à côte", "streamer", "!dispo-lignes droite", "!dispo-colonnes droite", "Empilées", "Côte"],
+        ["Titre de la fenêtre droite", "streamer", "!fenetres-titre droite oui", "!fenetres-titre droite non"],
+        ["Pomodoro de la fenêtre droite", "streamer", "!fenetres-pomo droite oui", "!fenetres-pomo droite non"],
+        ["Lister les fenêtres", "streamer", "!fenetres"],
+      ]],
       ["Tâches", [
         ["Ajouter deux tâches", "viewer", "!taches-ajout Lire le chapitre 3; Boire de l'eau"], ["Ajouter une tâche", "sub", "!taches-ajout Finir ma dissert"],
         ["Ajouter une tâche (raccourci)", "viewer", "!t-a Lire 10 pages"],
@@ -174,14 +192,38 @@
   const opts = { lang: "en,fr", opacity: "0.78", scene: "stripes", w: 380, h: 600 };
   try { Object.assign(opts, JSON.parse(sessionStorage.getItem("faelyn-playground-opts") || "{}")); } catch (e) { /* defaults */ }
 
-  function frameUrl() {
+  function frameUrl(win) {
     const q = new URLSearchParams({ playground: "", lang: opts.lang, opacity: opts.opacity });
+    if (win) q.set("window", win);
     if (opts.scene === "stripes") { q.set("scene", ""); q.set("blur", "8"); }
     return "overlay.html?" + q.toString().replace(/=(&|$)/g, "$1");
   }
 
+  // Extra windows (!f-windows-…): one more frame each, as they would be more OBS browser sources.
+  const winFrames = {};
+  function syncWindows(names) {
+    for (const n of Object.keys(winFrames)) if (!names.includes(n)) { winFrames[n].remove(); delete winFrames[n]; }
+    for (const n of names) {
+      if (winFrames[n]) continue;
+      const wrap = document.createElement("div");
+      wrap.className = "winWrap";
+      const cap = document.createElement("span");
+      cap.className = "hint";
+      cap.textContent = `${opts.lang.split(",").includes("en") ? "Window" : "Fenêtre"} “${n}” · overlay.html?window=${n}`;
+      const box = document.createElement("div");
+      box.className = "frameBox winBox";
+      const f = document.createElement("iframe");
+      f.src = frameUrl(n);
+      box.append(f);
+      wrap.append(cap, box);
+      $("windowsBox").append(wrap);
+      winFrames[n] = wrap;
+    }
+  }
+
   function loadFrame() {
     $("overlay").src = frameUrl();
+    for (const [n, wrap] of Object.entries(winFrames)) wrap.querySelector("iframe").src = frameUrl(n);
     applySize(opts.w, opts.h);
     try { sessionStorage.setItem("faelyn-playground-opts", JSON.stringify(opts)); } catch (e) { /* ignore */ }
   }
@@ -277,6 +319,7 @@
       $("msg").placeholder = `Type a message or a command, e.g. ${prefix}help`;
       renderQuick();
     } else if (m.fw === "state") {
+      syncWindows(Object.keys(m.state.windows || {}));
       if (layoutEditor) layoutEditor.update(m.state);
       if (presetUI) presetUI.update(m.state);
       if (notesUI) notesUI.update(m.state);

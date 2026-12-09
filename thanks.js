@@ -67,10 +67,12 @@ window.FaelynWidgetThanks = (api) => {
     return c ? reply("thanksYou", { user: u.name, count: c.count }) : reply(api.followersOn() ? "thanksNoneFollowers" : "thanksNone");
   }
 
+  const shown = (d, id) => d.counts[id] && !(api.isHost && api.isHost(id, d.counts[id].login));
+
   // Subscribers first, then followers; each person once, most loyal first.
   function render(root) {
     const d = data();
-    const ids = Object.keys(d.present).filter((id) => d.counts[id]);
+    const ids = Object.keys(d.present).filter((id) => shown(d, id));
     if (!ids.length) return 0;
     ids.sort((a, b) => d.counts[b].count - d.counts[a].count || d.present[a] - d.present[b]);
     const kindOf = (id) => (d.kinds[id] === "follower" ? "follower" : "sub");
@@ -125,8 +127,9 @@ window.FaelynWidgetThanks = (api) => {
 
   function summary() {
     const d = data();
-    const followers = Object.keys(d.present).filter((id) => d.kinds[id] === "follower").length;
-    return { present: Object.keys(d.present).length - followers, followers, known: Object.keys(d.counts).length, streamId: d.streamId };
+    const ids = Object.keys(d.present).filter((id) => shown(d, id));
+    const followers = ids.filter((id) => d.kinds[id] === "follower").length;
+    return { present: ids.length - followers, followers, known: Object.keys(d.counts).filter((id) => shown(d, id)).length, streamId: d.streamId };
   }
 
   return { markPresent, isPresent, setStream, handle, render, seedSample, summary };

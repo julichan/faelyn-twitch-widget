@@ -10,6 +10,19 @@
   const PLAYGROUND = params.has("playground");
   const DEMO = params.has("demo") || PLAYGROUND;
   const PLAY_KEY = "faelyn-widget:playground";
+  // overlay.html?window=<name>: an extra window. It only displays: the main overlay (no ?window) talks to
+  // Twitch, runs the commands and saves; this copy follows its saved state and shares its chat lines.
+  const WINDOW = (() => {
+    const w = String(params.get("window") || "").toLowerCase().trim();
+    return w === "main" ? "" : w;
+  })();
+  const FOLLOWER = !!WINDOW && (PLAYGROUND || !DEMO);
+  const STATE_KEY = PLAYGROUND ? PLAY_KEY : STORE_KEY;
+  const LIVE_KEY = PLAYGROUND ? PLAY_KEY + ":live" : "faelyn-widget-live:" + channel;
+  const store = () => (PLAYGROUND ? sessionStorage : localStorage);
+  // An extra window that finds nothing saved can't see the main overlay's storage (other address).
+  let noData = false;
+  try { noData = FOLLOWER && !store().getItem(STATE_KEY); } catch (e) { noData = FOLLOWER; }
   const MIN_MINUTES = PLAYGROUND ? 0.1 : 1;
   const EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
 
@@ -86,6 +99,8 @@
     ui: (k, v) => ui(k, v),
     followersOn,
     fixedNameColor: () => !!(cfg.colors && cfg.colors.userName),
+    // The streamer (and the bot account) are never thanked, even if counted before.
+    isHost: (id, login) => !!id && (id === auth.broadcasterId || (!!auth.userId && id === auth.userId)) || (!!login && login === channel),
   });
 
   // Thanks: subscribers are known from their chat badge; anyone else who chats during the live is
@@ -106,9 +121,9 @@
 
   function thanksInput(msg) {
     if (msg.panel || !msg.badges || !liveStreamId) return;
+    if (msg.badges.has("broadcaster") || msg.userId === auth.broadcasterId || (auth.userId && msg.userId === auth.userId)) return;
     if (thanks.markPresent(msg, liveStreamId)) return changed();
     if (!followersOn() || !followerScope() || thanks.isPresent(msg.userId)) return;
-    if (msg.userId === auth.broadcasterId || (auth.userId && msg.userId === auth.userId)) return;
     const key = liveStreamId + ":" + msg.userId;
     if (followChecked.has(key)) return;
     if (followChecked.size > 5000) followChecked.clear();
@@ -127,6 +142,7 @@
     if (msg.panel || !text || text.startsWith("!") || sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
     if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
     chatView.add({ ...msg, text });
+    publishLive();
     if (viewShown("chat")) render();
   }
 
@@ -141,6 +157,7 @@
       liveStreamId = (live && live.id) || null;
       liveStartedAt = live && live.started_at ? Date.parse(live.started_at) : null;
       if (thanks.setStream(liveStreamId)) changed();
+      publishLive();
     } catch (e) {
       console.warn("faelyn-widget: cannot read stream status", e);
     }
@@ -203,6 +220,39 @@
   if (state.layoutSig !== layoutSig || !state.layout) {
     state.layout = cfgLayout();
     state.layoutSig = layoutSig;
+  }
+
+  // A saved layout { count, direction, sizes, assign }, checked.
+  function normLayout(l) {
+    const count = Math.round(clampNum(l && l.count, 1, MAX_AREAS, 1));
+    const assign = {};
+    for (const [v, k] of Object.entries((l && l.assign) || {})) {
+      if (VIEW_ORDER.includes(v) && Number.isInteger(Number(k)) && k >= 1 && k <= count) assign[v] = Number(k);
+    }
+    return { count, direction: l && l.direction === "columns" ? "columns" : "rows", sizes: normSizes(l && l.sizes, count), assign };
+  }
+
+  // Extra windows (appearance.js windows, or !f-windows-…): { name: { views: [..], layout, title, pomo } }.
+  const MAX_WINDOWS = 6;
+  const WIN_NAME = /^[a-z0-9][a-z0-9_-]{0,19}$/;
+  function cfgWindows() {
+    const out = {};
+    for (const [n, c] of Object.entries(cfg.windows || {})) {
+      const name = String(n).toLowerCase().trim();
+      if (!WIN_NAME.test(name) || /^\d+$/.test(name) || name === "main" || !c || Object.keys(out).length >= MAX_WINDOWS) continue;
+      out[name] = {
+        views: VIEW_ORDER.filter((v) => Array.isArray(c.views) && c.views.includes(v)),
+        layout: normLayout({ count: c.areas, direction: c.direction, sizes: c.sizes, assign: c.assign }),
+        title: !!c.title,
+        pomo: !!c.pomodoro,
+      };
+    }
+    return out;
+  }
+  const windowsSig = JSON.stringify(cfg.windows || {});
+  if (state.windowsSig !== windowsSig || !state.windows || typeof state.windows !== "object") {
+    state.windows = cfgWindows();
+    state.windowsSig = windowsSig;
   }
 
   const pomoSig = JSON.stringify(pc);
@@ -284,7 +334,7 @@
   }
 
   function save() {
-    if (DEMO && !PLAYGROUND) return;
+    if (FOLLOWER || (DEMO && !PLAYGROUND)) return;
     try {
       if (PLAYGROUND) sessionStorage.setItem(PLAY_KEY, JSON.stringify(state));
       else localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -418,6 +468,7 @@
       return requests.run(cmd.slice(4), { arg, role, u: ru, reply, announce });
     }
     if (cmd.startsWith("notes:")) return notes.run(cmd.slice(6), { arg, reply });
+    if (cmd.startsWith("win:")) return role.admin ? windowsCommand(cmd.slice(4), arg, lang, reply) : undefined;
     if (cmd === "layout") return role.admin ? layoutCommand(arg, lang, reply) : undefined;
     if (cmd === "preset") return role.admin ? presetCommand(arg, reply) : undefined;
     if (cmd === "access") {
@@ -514,8 +565,8 @@
       return reply(cmd === "sounds" ? "funState" : "reactState", { state: P(lang).args[now ? "on" : "off"][0] });
     }
     if (!canUse(role, msg.login)) return cmd === "task" ? reply("notAllowed") : undefined;
-    if (!role.mod && TASK_CMDS.has(cmd) && !state.views.tasks) return;
-    if (!role.admin && VIEWER_CHALLENGE_CMDS.has(cmd) && !state.views.challenges) return;
+    if (!role.mod && TASK_CMDS.has(cmd) && !viewOn("tasks")) return;
+    if (!role.admin && VIEWER_CHALLENGE_CMDS.has(cmd) && !viewOn("challenges")) return;
     const u = touchUser(msg, role);
     if (found.unique) u.lang = lang;
     if (challenges.commands.has(cmd)) return challenges.handle(cmd, { arg, role, u, reply, lang });
@@ -848,9 +899,9 @@
   // Whether a viewer can use a category's "all" actions right now (hidden views ignore them).
   function viewerCan(cat, role, login) {
     switch (cat) {
-      case "tasks": return canUse(role, login) && !!state.views.tasks;
-      case "challenges": return canUse(role, login) && !!state.views.challenges;
-      case "thanks": return !!state.views.thanks;
+      case "tasks": return canUse(role, login) && viewOn("tasks");
+      case "challenges": return canUse(role, login) && viewOn("challenges");
+      case "thanks": return viewOn("thanks");
       case "reactions": return funOn() && funAllowed(role, login);
       default: return true;
     }
@@ -985,7 +1036,7 @@
     const p = state.pomo;
     const now = Date.now();
     let moved = false;
-    while ((p.phase === "focus" || p.phase === "break") && !p.paused && now >= p.endsAt) {
+    while (!FOLLOWER && (p.phase === "focus" || p.phase === "break") && !p.paused && now >= p.endsAt) {
       const endedAt = p.endsAt;
       const fresh = now - endedAt < 5000;
       if (p.phase === "focus") {
@@ -1311,6 +1362,7 @@
       const hit = t === "channel.chat.message_delete" ? chatView.removeMessage(ev.message_id)
         : t === "channel.chat.clear_user_messages" ? chatView.removeUser(ev.target_user_id)
         : t === "channel.chat.clear" ? chatView.clear() : false;
+      if (hit) publishLive();
       if (hit && viewShown("chat")) render();
     } else if (type === "notification" && m.payload.subscription.type === "channel.chat.message") {
       const id = m.metadata.message_id;
@@ -1350,6 +1402,20 @@
     return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
   }
 
+  // The background color/opacity (config, or !f-settings-background). Returns the bad config keys.
+  function applyBackground() {
+    const c = cfg.colors || {};
+    const bad = [];
+    if (c.background || c.backgroundOpacity !== undefined || state.bgColor || typeof state.bgOpacity === "number") {
+      const p = parseHex(state.bgColor || c.background || "#100e17");
+      const op = Number(typeof state.bgOpacity === "number" ? state.bgOpacity : c.backgroundOpacity ?? 1);
+      if (!p) bad.push("background");
+      else if (!(op >= 0 && op <= 1)) bad.push("backgroundOpacity");
+      else document.documentElement.style.setProperty("--bg", `rgba(${p.r}, ${p.g}, ${p.b}, ${+(p.a * op).toFixed(3)})`);
+    }
+    return bad;
+  }
+
   function applyTheme() {
     const c = cfg.colors || {};
     const root = document.documentElement.style;
@@ -1360,13 +1426,7 @@
       if (!p) { bad.push(key); continue; }
       root.setProperty(cssVar, `rgba(${p.r}, ${p.g}, ${p.b}, ${p.a})`);
     }
-    if (c.background || c.backgroundOpacity !== undefined || state.bgColor || typeof state.bgOpacity === "number") {
-      const p = parseHex(state.bgColor || c.background || "#100e17");
-      const op = Number(typeof state.bgOpacity === "number" ? state.bgOpacity : c.backgroundOpacity ?? 1);
-      if (!p) bad.push("background");
-      else if (!(op >= 0 && op <= 1)) bad.push("backgroundOpacity");
-      else root.setProperty("--bg", `rgba(${p.r}, ${p.g}, ${p.b}, ${+(p.a * op).toFixed(3)})`);
-    }
+    bad.push(...applyBackground());
     if (bad.length) configWarnings.push({ key: "badColors", vars: { keys: bad.join(", ") } });
 
     const gf = (cfg.googleFonts || []).filter((f) => /^[\w ]+$/.test(f));
@@ -1404,7 +1464,8 @@
 
   function renderStatus() {
     const el = document.getElementById("status");
-    const msgs = statusMsg ? [statusMsg] : configWarnings;
+    const msgs = statusMsg ? [statusMsg] : noData ? [{ key: "windowNoData", vars: { name: WINDOW } }]
+      : WINDOW && !myWin() ? [{ key: "windowUnknown", vars: { name: WINDOW } }] : configWarnings;
     el.textContent = msgs.map((m) => ui(m.key, m.vars)).join(" · ");
     el.hidden = !msgs.length;
   }
@@ -1412,6 +1473,27 @@
   const customTitle = () => String(state.title ?? cfg.title ?? "").trim();
 
   let channelName = "";
+
+  // What extra windows can't get from the saved state: chat lines, channel name, live time. Written by the
+  // main overlay (only while extra windows exist), read by the windows.
+  let liveSent = "";
+  function publishLive() {
+    if (FOLLOWER || (DEMO && !PLAYGROUND) || !Object.keys(state.windows || {}).length) return;
+    const text = JSON.stringify({ chat: chatView.exportAll(), channelName, liveStartedAt });
+    if (text === liveSent) return;
+    liveSent = text;
+    try { store().setItem(LIVE_KEY, text); } catch (e) { console.warn("faelyn-widget: cannot share chat lines", e); }
+  }
+
+  function loadLive() {
+    try {
+      const l = JSON.parse(store().getItem(LIVE_KEY) || "null");
+      if (!l) return;
+      chatView.importAll(l.chat);
+      channelName = l.channelName || channelName;
+      liveStartedAt = l.liveStartedAt || null;
+    } catch (e) { console.warn("faelyn-widget: cannot read shared chat lines", e); }
+  }
 
   function defaultTitle() {
     const lang = displayLang();
@@ -1473,9 +1555,10 @@
         if (!custom) fitTitle(h);
       }
     }
-    h.hidden = false;
+    const win = myWin();
+    h.hidden = !(win && win.title);
     const pe = document.getElementById("pomo");
-    const ptext = state.pomo.enabled ? pomoText(displayLang()) : "";
+    const ptext = state.pomo.enabled && win && win.pomo ? pomoText(displayLang()) : "";
     if (pe.textContent !== ptext) pe.textContent = ptext;
     pe.hidden = !ptext;
     pe.dataset.phase = ptext ? state.pomo.phase : "";
@@ -1488,26 +1571,32 @@
     renderAreaTexts();
   }
 
+  // Follows the clock, so the main overlay and its extra windows switch language together.
   function startLanguageRotation() {
     const ms = Math.max(1, Number(cfg.languageSwitchSeconds) || 3) * 1000;
     const panel = document.getElementById("panel");
-    setInterval(() => {
+    const tick = () => {
+      setTimeout(tick, ms - (Date.now() % ms));
       if (state.langs.length < 2) {
         if (shown !== 0) { shown = 0; renderLabels(); renderStatus(); }
         return;
       }
+      const next = Math.floor(Date.now() / ms) % state.langs.length;
+      if (next === shown) return;
       panel.classList.add("switching");
       setTimeout(() => {
-        shown = (shown + 1) % state.langs.length;
+        shown = next;
         renderLabels();
         renderStatus();
         panel.classList.remove("switching");
       }, 250);
-    }, ms);
+    };
+    setTimeout(tick, ms - (Date.now() % ms));
   }
 
   function changed() {
     save();
+    publishLive();
     render();
     schedulePanelState();
   }
@@ -1516,7 +1605,7 @@
   let panelTimer = 0;
 
   function schedulePanelState() {
-    if (!bridge && !PLAYGROUND) return;
+    if (FOLLOWER || (!bridge && !PLAYGROUND)) return;
     clearTimeout(panelTimer);
     panelTimer = setTimeout(() => {
       const st = panelState();
@@ -1559,7 +1648,8 @@
       notes: notes.summary(),
       chatCount: chatCount(),
       layout: state.layout,
-      groups: areaGroups(),
+      groups: areaGroups(winView("")),
+      windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
       challenges: state.challenges.map((c, i) => ({
         n: i + 1, name: c.name, join: c.join, self: c.self,
         people: Object.keys(c.scores).filter((id) => users[id])
@@ -1586,7 +1676,7 @@
 
   function startBridge() {
     const o = cfg.obsWebSocket || {};
-    if (!o.enabled || DEMO || !window.FaelynObsBridge) return;
+    if (!o.enabled || DEMO || FOLLOWER || !window.FaelynObsBridge) return;
     bridge = window.FaelynObsBridge({
       url: o.url, password: o.password,
       onReady: () => schedulePanelState(),
@@ -1602,15 +1692,26 @@
     });
   }
 
-  const activeViews = () => VIEW_ORDER.filter((v) => state.views[v]);
+  // A window as drawn: { views: { tasks: true… }, layout, title, pomo }. "" = the main window (always has
+  // the title and pomodoro); an extra one not set up (yet) = null.
+  function winView(name) {
+    if (!name) return { views: state.views, layout: state.layout, title: true, pomo: true };
+    const w = (state.windows || {})[name];
+    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, pomo: w.pomo } : null;
+  }
+  const myWin = () => winView(WINDOW);
+  // On in the main window or in any extra one: commands for it work.
+  const viewOn = (v) => !!state.views[v] || Object.values(state.windows || {}).some((w) => w.views.includes(v));
+  const activeViews = (w = myWin()) => (w ? VIEW_ORDER.filter((v) => w.views[v]) : []);
   const areas = [];
   const viewShown = (v) => areas.some((a) => a.current === v && !a.el.hidden);
 
-  function areaGroups() {
-    const L = state.layout;
+  function areaGroups(w = myWin()) {
+    if (!w) return [];
+    const L = w.layout;
     const groups = Array.from({ length: L.count }, () => []);
     const free = [];
-    for (const v of activeViews()) {
+    for (const v of activeViews(w)) {
       const k = L.assign[v];
       if (k >= 1 && k <= L.count) groups[k - 1].push(v);
       else free.push(v);
@@ -1695,9 +1796,11 @@
   function render() {
     document.documentElement.dataset.check = state.check ? "on" : "off";
     document.documentElement.dataset.strike = state.strike ? "on" : "off";
-    const groups = areaGroups();
+    const win = myWin();
+    const L = win ? win.layout : state.layout;
+    const groups = areaGroups(win);
     const viewsEl = document.getElementById("views");
-    viewsEl.classList.toggle("columns", state.layout.direction === "columns");
+    viewsEl.classList.toggle("columns", L.direction === "columns");
     let any = false;
     groups.forEach((g, i) => {
       const a = areaAt(i);
@@ -1706,7 +1809,7 @@
       const view = g.length ? g[a.slot] : null;
       if (view !== a.current) { a.current = view; a.sc.toTop = true; }
       a.el.hidden = !view;
-      a.el.style.flex = `${state.layout.sizes[i] || 1} 1 0`;
+      a.el.style.flex = `${L.sizes[i] || 1} 1 0`;
       a.list.replaceChildren();
       const shown = view ? renderView(view, a.list) : 0;
       a.list.dataset.view = view || "";
@@ -1755,6 +1858,7 @@
       bgColor: state.bgColor || null, bgOpacity: typeof state.bgOpacity === "number" ? state.bgOpacity : null, scrollSpeed: state.scrollSpeed || null,
       reqMaxPerUser: state.reqMaxPerUser || null,
       notesShow: (state.notes && state.notes.current) || null,
+      windows: state.windows || {},
     }));
   }
 
@@ -1797,6 +1901,14 @@
     if ("bgOpacity" in s) state.bgOpacity = typeof s.bgOpacity === "number" ? Math.min(1, Math.max(0, s.bgOpacity)) : null;
     if ("scrollSpeed" in s) state.scrollSpeed = s.scrollSpeed ? Math.round(clampNum(s.scrollSpeed, 1, 500, 25)) : null;
     if (s.notesShow) notes.show(s.notesShow);
+    if (s.windows && typeof s.windows === "object") {
+      const out = {};
+      for (const [n, w] of Object.entries(s.windows)) {
+        if (!WIN_NAME.test(n) || !w || Object.keys(out).length >= MAX_WINDOWS) continue;
+        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title, pomo: !!w.pomo };
+      }
+      state.windows = out;
+    }
     if ("reqMaxPerUser" in s) state.reqMaxPerUser = s.reqMaxPerUser ? Math.round(clampNum(s.reqMaxPerUser, 1, 20, 1)) : null;
     applyTheme();
     return true;
@@ -1847,18 +1959,30 @@
     return added;
   }
 
-  function layoutText(lang) {
-    const L = state.layout;
+  function layoutText(lang, L = state.layout, win = "") {
     const t = P(lang).ui;
     const places = Object.entries(L.assign).map(([v, k]) => ` · ${t[VIEW_LABELS[v]]} → ${k}`).join("");
-    return { count: L.count, dir: t[L.direction === "columns" ? "dirColumns" : "dirRows"], sizes: L.sizes.join(" / "), places };
+    return { win: win ? ` (${win})` : "", count: L.count, dir: t[L.direction === "columns" ? "dirColumns" : "dirRows"], sizes: L.sizes.join(" / "), places };
   }
 
+  // A word naming the main window ("main") or an extra one; other words (numbers, views, rows…) aren't names.
+  const isMainWord = (w) => Object.values(LANGS).some((L) => ((L.args || {}).mainWin || []).includes(String(w).toLowerCase()));
+  const windowArg = (w) => {
+    const n = String(w || "").toLowerCase();
+    if (isMainWord(n)) return "";
+    return state.windows[n] && normArg(n) === n ? n : null;
+  };
+
+  // !f-layout-… [window]: the window name may come anywhere in the arguments; none = the main window.
   function layoutCommand(arg, lang, reply) {
-    const L = state.layout;
     const tokens = arg.split(/\s+/).filter(Boolean);
+    const wi = tokens.findIndex((t) => windowArg(t) !== null);
+    const win = wi >= 0 ? windowArg(tokens.splice(wi, 1)[0]) : "";
+    const target = win ? state.windows[win] : null;
+    const L = target ? target.layout : state.layout;
     const first = tokens.length ? normArg(tokens[0]) : "";
-    if (!tokens.length) return reply("layoutShow", layoutText(lang));
+    const show = () => reply("layoutShow", layoutText(lang, target ? target.layout : state.layout, win));
+    if (!tokens.length) return show();
     if (/^\d+$/.test(tokens[0]) && tokens.length === 1) {
       L.count = Math.round(clampNum(tokens[0], 1, MAX_AREAS, L.count));
       L.sizes = normSizes([], L.count);
@@ -1870,7 +1994,8 @@
       if (nums.length !== L.count || !nums.every((x) => x > 0)) return reply("layoutSizesUsage", { count: L.count });
       L.sizes = normSizes(nums, L.count);
     } else if (first === "reset") {
-      state.layout = cfgLayout();
+      if (target) target.layout = (cfgWindows()[win] || { layout: normLayout({}) }).layout;
+      else state.layout = cfgLayout();
     } else if (VIEW_ARGS[first]) {
       const view = VIEW_ARGS[first];
       const where = tokens[1] || "auto";
@@ -1882,7 +2007,70 @@
       }
     } else return;
     changed();
-    return reply("layoutShow", layoutText(lang));
+    return show();
+  }
+
+  const winViewsText = (w, lang) => {
+    const t = P(lang).ui;
+    return w.views.length ? w.views.map((v) => t[VIEW_LABELS[v]]).join(", ") : t.viewsNone;
+  };
+
+  // !f-windows-<action>: list | views <name> <view…>|none|+v|-v | title|pomo <name> on|off | remove <name> | reset.
+  function windowsCommand(action, arg, lang, reply) {
+    const W = state.windows;
+    const toks = arg.split(/\s+/).filter(Boolean);
+    const name = String(toks[0] || "").toLowerCase();
+    const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
+    switch (action) {
+      case "list": {
+        const names = Object.keys(W);
+        if (!names.length) return reply("windowsNone");
+        return reply("windowsList", { list: names.map((n) => `${n} (${winViewsText(W[n], lang)})`).join(" · ") });
+      }
+      case "views": {
+        if (!toks.length) return reply("windowViewsUsage");
+        let w = W[name];
+        if (toks.length === 1) return w ? reply("windowViews", { name, views: winViewsText(w, lang) }) : reply("windowViewsUsage");
+        if (!w) {
+          if (!WIN_NAME.test(name) || /^\d+$/.test(name) || normArg(name) !== name || isMainWord(name)) return reply("windowBadName", { name: toks[0] });
+          if (Object.keys(W).length >= MAX_WINDOWS) return reply("windowsFull", { max: MAX_WINDOWS });
+        }
+        const rest = toks.slice(1);
+        const diff = rest.every((x) => /^[+-]./.test(x));
+        const set = new Set(diff && w ? w.views : []);
+        for (const tok of rest) {
+          const word = diff ? tok.slice(1) : tok;
+          const a = normArg(word);
+          if (a === "none") { set.clear(); continue; }
+          const v = VIEW_ARGS[a];
+          if (!v) return reply("windowViewsUsage");
+          if (diff && tok[0] === "-") set.delete(v);
+          else set.add(v);
+        }
+        if (!w) w = W[name] = { views: [], layout: normLayout({}), title: false, pomo: false };
+        w.views = VIEW_ORDER.filter((v) => set.has(v));
+        changed();
+        return reply("windowViews", { name, views: winViewsText(w, lang) });
+      }
+      case "title":
+      case "pomo": {
+        const w = W[name];
+        if (!w) return reply("windowNotFound", { name: toks[0] || "?" });
+        const opt = normArg(toks[1] || "");
+        if (opt === "on" || opt === "off") { w[action] = opt === "on"; changed(); }
+        return reply(action === "title" ? "windowTitle" : "windowPomo", { name, state: onOff(w[action]) });
+      }
+      case "remove": {
+        if (!W[name]) return reply("windowNotFound", { name: toks[0] || "?" });
+        delete W[name];
+        changed();
+        return reply("windowRemoved", { name });
+      }
+      case "reset":
+        state.windows = cfgWindows();
+        changed();
+        return reply("windowsReset");
+    }
   }
 
   function renderTasks(root) {
@@ -1994,6 +2182,7 @@
       thanks.setStream(liveStreamId);
       changed();
     } else if (m.fw === "reset") {
+      sessionStorage.removeItem(LIVE_KEY);
       sessionStorage.removeItem(PLAY_KEY);
       location.reload();
     }
@@ -2111,7 +2300,12 @@
     startLanguageRotation();
     setInterval(pomoTick, 250);
     startBridge();
-    if (PLAYGROUND) {
+    if (FOLLOWER) {
+      if (PLAYGROUND || DEMO) channelName = params.get("channel") || "Kalli_gAtor";
+      loadLive();
+      render();
+      renderStatus();
+    } else if (PLAYGROUND) {
       if (params.has("lang")) state.langs = validLangs(params.get("lang"));
       liveStreamId = state.pgStream ||= "pg" + Date.now();
       liveStartedAt = state.pgStarted ||= Date.now();
@@ -2139,7 +2333,7 @@
       state = {
         seq: 0, langs, check: flag("check", state.check), strike: flag("strike", state.strike), cfgSig, pomo, users: {},
         views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat"), notes: vs.includes("notes") },
-        requests: [],
+        requests: [], windows: {},
         groupBy: params.get("group") === "user" ? "user" : "challenge", challenges: [],
       };
       channelName = params.get("channel") || "Kalli_gAtor";
@@ -2154,6 +2348,8 @@
       render();
       return;
     } else {
+      save();
+      publishLive();
       render();
       startTwitch();
     }
@@ -2161,6 +2357,25 @@
   }
 
   window.addEventListener("storage", (e) => {
+    if (FOLLOWER) {
+      if (e.key === STATE_KEY) {
+        // Cleared (reset): the main overlay reloads and saves again; follow it.
+        if (e.newValue === null) return setTimeout(() => location.reload(), 800);
+        const s = load();
+        if (!s.views || !s.layout || !s.pomo) return;
+        state = s;
+        state.windows ||= {};
+        noData = false;
+        applyBackground();
+        render();
+        renderStatus();
+      } else if (e.key === LIVE_KEY) {
+        loadLive();
+        if (viewShown("chat")) render();
+        else renderTitle();
+      }
+      return;
+    }
     if (e.key === STORE_KEY) { state = load(); render(); }
   });
 

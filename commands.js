@@ -141,6 +141,18 @@ window.FAELYN_WIDGET_COMMANDS = {
       reset: { who: "admin", cmd: "layout", pre: "reset" },
     },
   },
+  // Extra windows: more OBS browser sources (overlay.html?window=<name>), each with its own views and layout.
+  windows: {
+    default: "list",
+    actions: {
+      list: { who: "admin", cmd: "win:list" },
+      views: { who: "admin", cmd: "win:views" },
+      title: { who: "admin", cmd: "win:title" },
+      pomo: { who: "admin", cmd: "win:pomo" },
+      remove: { who: "admin", cmd: "win:remove" },
+      reset: { who: "admin", cmd: "win:reset" },
+    },
+  },
   presets: {
     default: "list",
     actions: {

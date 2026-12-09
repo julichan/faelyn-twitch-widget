@@ -15,7 +15,11 @@
   #stage { flex: none; display: flex; flex-direction: column; gap: 6px; }
   #frameBox { resize: both; overflow: hidden; width: 380px; height: 560px; min-width: 160px; min-height: 80px; max-width: 95vw;
     outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 10px; }
-  #frameBox iframe { border: 0; width: 100%; height: 100%; display: block; background: transparent; }
+  #frameBox iframe, .winBox iframe { border: 0; width: 100%; height: 100%; display: block; background: transparent; }
+  .winBox { resize: both; overflow: hidden; width: 380px; height: 300px; min-width: 160px; min-height: 80px; max-width: 95vw;
+    outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 10px; }
+  #windowsBox { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .winWrap { display: flex; flex-direction: column; gap: 4px; }
   #sizeRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
   #sizeRow input { width: 72px; }
   #side { flex: 1 1 380px; min-width: 300px; display: flex; flex-direction: column; gap: 12px; }
@@ -67,6 +71,7 @@
       </div>
       <div id="frameBox"><iframe id="overlay"></iframe></div>
       <span class="hint">Drag the bottom-right corner to resize, like changing the OBS source's Width × Height.</span>
+      <div id="windowsBox"></div>
     </div>
     <div id="side">
       <div class="card">

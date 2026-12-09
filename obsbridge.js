@@ -145,7 +145,9 @@ window.FaelynObsBridge = (opts) => {
       try {
         const r = await request("GetInputSettings", { inputName: inp.inputName });
         const st = r.inputSettings || {};
-        if (/overlay\.html/i.test(String(st.local_file || "") + " " + String(st.url || ""))) {
+        const where = String(st.local_file || "") + " " + String(st.url || "");
+        // The main overlay, not an extra window (overlay.html?window=<name>).
+        if (/overlay\.html/i.test(where) && !/[?&]window=(?!main\b)/i.test(where)) {
           return sourceSize(inp.inputName, r.inputKind || inp.inputKind, st);
         }
       } catch (e) { /* not readable, skip */ }

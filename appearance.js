@@ -11,6 +11,12 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // views not listed are shared out automatically. Streamer/admins: !f-layout-…, or drag in the control panel.
   layout: { areas: 1, direction: "rows", sizes: [], assign: {} },
 
+  // Extra windows: more OBS browser sources showing overlay.html?window=<name>, each with its own views and
+  // layout (same settings as layout above) and, if wanted, the title and the pomodoro. The main source (no
+  // ?window) must stay in OBS: it does the work, the windows only display. Streamer/admins: !f-windows-…
+  // Example: windows: { right: { views: ["chat", "notes"], areas: 2, direction: "rows", title: false, pomodoro: false } },
+  windows: {},
+
   // With several views on, each view scrolls down, back up, then waits this many seconds and the next
   // view comes. A view short enough not to scroll stays viewHoldSeconds instead.
   viewSwitchDelaySeconds: 1,

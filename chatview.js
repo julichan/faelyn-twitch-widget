@@ -75,5 +75,11 @@ window.FaelynWidgetChat = (api) => {
     });
   }
 
-  return { add, removeMessage, removeUser, clear, render, seedSample, size: () => messages.length };
+  // Extra windows show the main overlay's lines (shared through storage).
+  const exportAll = () => messages;
+  function importAll(list) {
+    messages = Array.isArray(list) ? list.filter((m) => m && Array.isArray(m.fragments)).slice(-MAX_KEEP) : [];
+  }
+
+  return { add, removeMessage, removeUser, clear, render, seedSample, exportAll, importAll, size: () => messages.length };
 };

@@ -91,6 +91,55 @@ Stacked areas suit a tall card, side-by-side areas a wide strip.
 Streamer and admins only. Starting layout: `layout` in `appearance.js` (`areas`, `direction`, `sizes`,
 `assign` such as `{ chat: 2 }`). Changes are saved; editing `layout` in `appearance.js` takes over again.
 
+## Several windows (more OBS sources)
+
+Besides the main card, the overlay can show **extra windows**: separate OBS browser sources, each with
+its own views and layout, placed anywhere on the scene. Example: tasks and the pomodoro in the main
+card on the left, chat and notes in a "right" window on the right.
+
+1. Create the window in chat: `!f-windows-views right chat notes` (or in the control panel's Layout
+   section: type a name, **Add**, then click the views it shows).
+2. In OBS, add another **Browser** source. Leave **Local file** unchecked (a local file can't take
+   `?window=…`) and set **URL** to `http://absolute/`, then the full path of `overlay.html`, then
+   `?window=right`:
+   - Windows: `http://absolute/C:/Users/you/faelyn-twitch-widget/overlay.html?window=right`
+   - Linux / macOS: `http://absolute//home/you/faelyn-twitch-widget/overlay.html?window=right` (the path's
+     own `/` after `absolute/`)
+
+   `http://absolute/` is the address OBS itself gives to a **Local file** source, so the window shares
+   the main source's saved data. A `file:///…` URL would not: such a window shows a red bar saying it
+   sees no data.
+3. Give it the size you like (it fits itself, like the main card).
+
+How it works: the main source (no `?window`) still does everything: it reads chat, runs the commands,
+saves, plays the sounds, answers. Extra windows only **display** what it saved (they follow it within a
+fraction of a second), so the main source must stay in the scene collection, even hidden, and keep
+**Shutdown source when not visible** unchecked. Up to 6 extra windows; a view can be in several windows at
+once, and in the main card too. A window shows no title or pomodoro unless switched on; reactions
+(laugh, applause…) appear in the main card's title only. A window not created yet shows a red bar saying
+which command creates it.
+
+| English | Français | Effect |
+|---|---|---|
+| `!f-windows` | `!f-fenetres` | Lists the extra windows and their views |
+| `!f-windows-views right chat notes` | `!f-fenetres-vues droite chat notes` | Creates the window or sets its views (`none` = no view) |
+| `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
+| `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
+| `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Shows the pomodoro in that window |
+| `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (its OBS source shows the red bar) |
+| `!f-windows-reset` | `!f-fenetres-reset` | Back to `windows` in `appearance.js` |
+
+**Layout of a window:** every `!f-layout-…` command takes the window's name, anywhere after the action:
+`!f-layout-areas 2 right`, `!f-layout-columns right`, `!f-layout-place chat 1 right`, `!f-layout right`.
+Without a name it's the main card (`main` also works). The control panel's layout editor has a
+**Window** row to pick which one you edit.
+
+**Names:** letters, digits, `-` or `_`, up to 20, not a number and not a word the commands already use
+(`side`, `chat`, `rows`, `main`…); the bot says so if a name can't be used.
+
+Streamer and admins only. Starting windows: `windows` in `appearance.js`. Changes are saved and kept in
+presets; editing `windows` in `appearance.js` takes over again.
+
 ## Commands and help
 
 Every command is **`!f-<category>-<action>`**, then its arguments: `!f-tasks-add buy milk`,
@@ -108,6 +157,7 @@ Upper/lower case doesn't matter.
 | Pomodoro | `pomo` | `pomo` | `p` | The pomodoro's state |
 | Notes | `notes` | `notes` | `n` | Lists the notes |
 | Layout | `layout` | `dispo` | | The current layout |
+| Windows | `windows` | `fenetres` | | Lists the extra windows |
 | Presets | `presets` | `profils` | | Lists the presets |
 | Settings | `settings` | `reglages` | | Help |
 | Help | `help` | `aide` | `h` | The categories you can use |
@@ -357,6 +407,7 @@ follower who subscribes during the stream moves to Subscribers (still counted on
   **moderator**, and the `moderator:read:followers` permission: if you logged in with `setup.html`
   before this feature, run it again (the control panel says so while followers can't be checked).
   Without it, only subscribers are counted.
+- The **streamer** and the bot account are never listed, even with a subscriber badge.
 - `thanks: { followers: false }` in `features.js` counts subscribers only (no headings then).
 - **Once per stream:** the overlay asks Twitch every 2 minutes whether the channel is live and which
   broadcast it is. Each subscriber counts once per broadcast, however much they chat; a new broadcast
@@ -514,7 +565,7 @@ show `connection.js` on stream.**
 Save the current display settings under a name and restore them in one go, e.g. "Study session" (tasks +
 pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 
-- **Kept in a preset:** views and challenge grouping, layout, title, languages, checkmark / strikethrough,
+- **Kept in a preset:** views and challenge grouping, layout, extra windows (views, layout, title, pomodoro), title, languages, checkmark / strikethrough,
   chat view count, pomodoro durations / cycles / auto / shown (not a running session), reaction switches
   and settings (reactions, sounds, smileys and their list, mentions, duration, sound threshold), access
   (widget, reactions), requests per viewer, which note is shown, background, scroll speed, inbox / history switches and inbox questions.
@@ -605,7 +656,7 @@ The settings are split into three files, each opened with any text editor (Notep
 |---|---|---|
 | `connection.js` | `channel` (required), the Twitch login (`clientId`, `refreshToken`) and the OBS WebSocket password | **Never**: never show it on stream |
 | `features.js` | Command `shortcuts`, rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`), `languages`, starting `views`, `notes`, inbox and history, requests per viewer, task limits, reactions (`fun`), `pomodoro` | Yes |
-| `appearance.js` | `title`, `layout`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
+| `appearance.js` | `title`, `layout`, extra `windows`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
 
 For a first run, only `channel` and the login lines in `connection.js` are needed. `checkmark` / `strikethrough`
 are each `true` or `false`, both on by default. Changing a setting in a settings file

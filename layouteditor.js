@@ -7,11 +7,17 @@ window.FaelynLayoutEditor = (container, opts) => {
       areas: "Areas", stacked: "Stacked", side: "Side by side", tray: "Automatic (drop here)", auto: "placed automatically",
       fixed: "always in this area", off: "off", hint: "Drag the lines between areas to resize. Drag a view into an area to keep it there.",
       tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", notes: "Notes", empty: "empty",
+      window: "Window", main: "Main", newWin: "new window name", add: "Add", views: "Views", title: "Title", pomo: "Pomodoro",
+      on: "on", offWord: "off", sure: "Sure?", badName: "Letters, digits, - or _ (20 max)",
+      obs: "Add it in OBS as a browser source: overlay.html?window={n}",
     },
     fr: {
       areas: "Zones", stacked: "Empilées", side: "Côte à côte", tray: "Automatique (dépose ici)", auto: "placée automatiquement",
       fixed: "toujours dans cette zone", off: "désactivée", hint: "Glisse les lignes entre les zones pour les redimensionner. Glisse une vue dans une zone pour l'y garder.",
       tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", notes: "Notes", empty: "vide",
+      window: "Fenêtre", main: "Principale", newWin: "nom de la nouvelle fenêtre", add: "Ajouter", views: "Vues", title: "Titre",
+      pomo: "Pomodoro", on: "oui", offWord: "non", sure: "Sûr ?", badName: "Lettres, chiffres, - ou _ (20 max)",
+      obs: "Ajoute-la dans OBS en source navigateur : overlay.html?window={n}",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
 
@@ -43,15 +49,45 @@ window.FaelynLayoutEditor = (container, opts) => {
       .le-tray .le-t { font-size: 11px; color: #8c87a6; margin-right: 4px; }
       .le-ghost { position: fixed; pointer-events: none; z-index: 99; opacity: .85; }
       .le-hint { font-size: 11px; color: #8c87a6; }
+      .le-row button.le-sel { background: #9146ff; color: #fff; border-color: #9146ff; }
+      .le-tog { font-size: 11px; padding: 1px 6px; border-radius: 10px; cursor: pointer; border: 1px solid #9146ff; background: #9146ff; color: #fff; }
+      .le-tog.off { background: transparent; color: #8c87a6; border-color: #4a4466; }
+      .le-row input.le-name { flex: 1 1 100px; min-width: 0; }
+      .le-row button.le-confirm { background: #e5484d; color: #fff; }
     `;
     document.head.append(st);
   }
 
   let state = null;
   let busy = false;
+  let sel = ""; // the window being edited: "" = the main one, else an extra window's name
+  let pendingSel = null;
+  const NAME = /^[a-z0-9][a-z0-9_-]{0,19}$/;
+  const wins = () => (state && state.windows) || {};
+  const sfx = () => (sel ? " " + sel : "");
+  // The edited window: { layout, groups, views: { tasks: true… } }.
+  function cur() {
+    const w = sel && wins()[sel];
+    if (!w) return { layout: state.layout, groups: state.groups || [], views: state.views || {} };
+    return { layout: w.layout, groups: w.groups || [], views: Object.fromEntries((w.views || []).map((v) => [v, true])), win: w };
+  }
+  const outer = document.createElement("div");
+  outer.className = "le";
+  container.append(outer);
+  // Window picker: its name field stays in place (redraws would lose what is being typed).
+  const winBar = document.createElement("div");
+  winBar.className = "le-row";
+  const winBtns = document.createElement("span");
+  winBtns.className = "le-row";
+  const newName = document.createElement("input");
+  newName.type = "text";
+  newName.className = "le-name";
+  newName.maxLength = 20;
+  const addBtn = document.createElement("button");
+  winBar.append(winBtns, newName, addBtn);
   const root = document.createElement("div");
   root.className = "le";
-  container.append(root);
+  outer.append(winBar, root);
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -60,6 +96,19 @@ window.FaelynLayoutEditor = (container, opts) => {
     return e;
   }
 
+  newName.placeholder = T.newWin;
+  newName.title = T.badName;
+  addBtn.textContent = T.add;
+  addBtn.onclick = () => {
+    const n = newName.value.trim().toLowerCase();
+    if (!NAME.test(n) || /^\d+$/.test(n) || n === "main") return newName.focus();
+    pendingSel = n;
+    newName.value = "";
+    if (wins()[n]) { sel = n; pendingSel = null; return render(); }
+    opts.send(`windows-views ${n} none`);
+  };
+  newName.onkeydown = (e) => { if (e.key === "Enter") addBtn.click(); };
+
   function chip(view, cls, title) {
     const c = el("span", "le-chip " + cls, T[view]);
     c.title = title;
@@ -67,24 +116,68 @@ window.FaelynLayoutEditor = (container, opts) => {
     return c;
   }
 
+  // Window picker, then (extra window) its views, title, pomodoro and delete.
+  function renderWindows() {
+    if (pendingSel && wins()[pendingSel]) { sel = pendingSel; pendingSel = null; }
+    if (sel && !wins()[sel]) sel = "";
+    winBtns.replaceChildren(el("span", "", T.window));
+    for (const n of ["", ...Object.keys(wins())]) {
+      const b = el("button", n === sel ? "le-sel" : "", n || T.main);
+      b.onclick = () => { sel = n; render(); };
+      winBtns.append(b);
+    }
+
+    const c = cur();
+    if (!c.win) return;
+    const row = el("div", "le-row");
+    row.append(el("span", "", T.views));
+    for (const v of VIEWS) {
+      const on = !!c.views[v];
+      const t = el("span", "le-tog" + (on ? "" : " off"), T[v]);
+      t.onclick = () => opts.send(`windows-views ${sel} ${on ? "-" : "+"}${v}`);
+      row.append(t);
+    }
+    root.append(row);
+    const row2 = el("div", "le-row");
+    for (const k of ["title", "pomo"]) {
+      const on = !!c.win[k];
+      const b = el("button", "", `${T[k]}: ${on ? T.on : T.offWord}`);
+      b.onclick = () => opts.send(`windows-${k} ${sel} ${on ? "off" : "on"}`);
+      row2.append(b);
+    }
+    const del = el("button", "", "🗑");
+    del.onclick = () => {
+      if (!del.classList.contains("le-confirm")) {
+        del.classList.add("le-confirm");
+        del.textContent = T.sure;
+        return setTimeout(() => { del.classList.remove("le-confirm"); del.textContent = "🗑"; }, 3000);
+      }
+      opts.send(`windows-remove ${sel}`);
+    };
+    row2.append(del);
+    root.append(row2, el("div", "le-hint", T.obs.replace("{n}", sel)));
+  }
+
   function render() {
     if (!state || busy) return;
-    const L = state.layout;
     root.replaceChildren();
+    renderWindows();
+    const c = cur();
+    const L = c.layout;
 
     const top = el("div", "le-row");
     top.append(el("span", "", T.areas));
     const minus = el("button", "", "−");
-    minus.onclick = () => L.count > 1 && opts.send(`layout-areas ${L.count - 1}`);
+    minus.onclick = () => L.count > 1 && opts.send(`layout-areas ${L.count - 1}${sfx()}`);
     const plus = el("button", "", "+");
-    plus.onclick = () => L.count < 6 && opts.send(`layout-areas ${L.count + 1}`);
+    plus.onclick = () => L.count < 6 && opts.send(`layout-areas ${L.count + 1}${sfx()}`);
     const dir = el("button", "", L.direction === "columns" ? T.side : T.stacked);
-    dir.onclick = () => opts.send(`layout-${L.direction === "columns" ? "rows" : "columns"}`);
+    dir.onclick = () => opts.send(`layout-${L.direction === "columns" ? "rows" : "columns"}${sfx()}`);
     top.append(minus, el("b", "", String(L.count)), plus, dir);
     root.append(top);
 
     const card = el("div", "le-card " + (L.direction === "columns" ? "columns" : "rows"));
-    const groups = state.groups || [];
+    const groups = c.groups;
     for (let i = 0; i < L.count; i++) {
       if (i > 0) {
         const d = el("div", "le-div");
@@ -107,7 +200,7 @@ window.FaelynLayoutEditor = (container, opts) => {
     const tray = el("div", "le-tray");
     tray.append(el("span", "le-t", T.tray));
     for (const v of VIEWS) {
-      if (state.views && state.views[v]) continue;
+      if (c.views[v]) continue;
       const where = L.assign[v] ? ` → ${L.assign[v]}` : "";
       const c = chip(v, "off", T.off + where);
       c.textContent = T[v] + where;
@@ -118,7 +211,7 @@ window.FaelynLayoutEditor = (container, opts) => {
 
   function startResize(ev, i, card) {
     ev.preventDefault();
-    const L = state.layout;
+    const L = cur().layout;
     const sizes = L.sizes.slice();
     const horizontal = L.direction === "columns";
     const rect = card.getBoundingClientRect();
@@ -139,7 +232,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       busy = false;
-      opts.send(`layout-sizes ${sizes.map((x) => Math.round(x * 10) / 10).join(" ")}`);
+      opts.send(`layout-sizes ${sizes.map((x) => Math.round(x * 10) / 10).join(" ")}${sfx()}`);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -169,7 +262,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       busy = false;
       if (target) {
         target.classList.remove("drop");
-        opts.send(target.classList.contains("le-tray") ? `layout-place ${view} auto` : `layout-place ${view} ${Number(target.dataset.i) + 1}`);
+        opts.send((target.classList.contains("le-tray") ? `layout-place ${view} auto` : `layout-place ${view} ${Number(target.dataset.i) + 1}`) + sfx());
       }
       render();
     };
