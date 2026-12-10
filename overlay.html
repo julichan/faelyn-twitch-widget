@@ -46,6 +46,11 @@
   .viewport::-webkit-scrollbar { display: none; }
   .list, .user, .user h2, li, .text { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
   .text { flex: 1; }
+  /* A disabled window (!f-windows-enable <name> off) draws nothing; its OBS source stays. */
+  body.winOff #panel, body.winOff #status { display: none; }
+  /* A window with its background off (!f-windows-background <name> off): a fully transparent card. */
+  body.bgOff #panel { background: transparent; box-shadow: none; }
+  body.bgOff #panel::before, body.bgOff #panel::after { display: none; }
   #title, .empty { transition: opacity .25s; }
   .switching .empty, #title.fading { opacity: 0; }
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }

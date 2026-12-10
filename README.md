@@ -152,6 +152,8 @@ which command creates it.
 | `!f-windows-views right chat notes` | `!f-fenetres-vues droite chat notes` | Creates the window or sets its views (`none` = no view) |
 | `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
 | `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
+| `!f-windows-background right off` / `on` | `!f-fenetres-fond droite non` / `oui` | The window's background: off = fully transparent card, only the text shows (the main card: `!f-settings-background 0`). Also the panel's **Background** switch, or `background: false` in `config.appearance.js` |
+| `!f-windows-enable right off` / `on` | `!f-fenetres-activer droite non` / `oui` | Switches the window off (it shows nothing, but keeps its settings and its OBS source) / back on. Also the panel's **Shown** switch, or `enabled: false` in `config.appearance.js` |
 | `!f-windows-title right Chat corner` / `reset` | `!f-fenetres-titre droite Coin chat` / `défaut` | Gives that window its own title (shown) / back to the main title (also in the panel: Windows → the window → Title) |
 | `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
 | `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (and its OBS source with the OBS connection on; otherwise it shows the red bar) |
@@ -627,8 +629,8 @@ is easier with buttons:
   [Layout](#layout-split-areas)). Every window has its **Views** (click to switch on / off, lit = on).
   The main window also has its **Features** the same way (pomodoro timer, inbox, inbox questions, chat
   history) and view **Titles** and its OBS source (in the scene / hidden / in
-  another scene / missing, with its size) with Show / Hide. An extra window also gets its title, pomodoro
-  bar, 🗑 and its layout; its OBS source is managed from the main window's settings (or `!f-windows-obs`).
+  another scene / missing, with its size) with Show / Hide. An extra window also gets its **Background** switch (off = fully transparent), its **Shown** switch (off = it shows nothing but keeps its settings and its OBS
+  source, so nothing appears or disappears in OBS), title, pomodoro bar, 🗑 and its layout; its OBS source is managed from the main window's settings (or `!f-windows-obs`).
   A field creates a new window.
 - **✉ Inbox** (badge: unread) and **🕘 Chat history**: shown only while switched on. Switched off, the
   overlay does no work for them either (no per-message tracking, nothing sent to the panel).

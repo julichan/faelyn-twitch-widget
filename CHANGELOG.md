@@ -3,6 +3,17 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.3.0 — 2026-12-10
+
+**Windows**
+- An extra window can be switched off and on: off, it shows nothing but keeps its settings and its OBS
+  source, so no source is created or deleted in OBS. What it held comes back to the main card meanwhile
+  (the pomodoro graphic or line). `!f-windows-enable <name> on|off`, the control panel's **Shown** switch
+  (Windows → the window), or `enabled: false` on a window in `config.appearance.js`; kept in presets.
+- An extra window's background can be switched off: a fully transparent card, only the text shows.
+  `!f-windows-background <name> on|off`, the control panel's **Background** switch, or
+  `background: false` on a window in `config.appearance.js`; kept in presets.
+
 ## 2.2.0 — 2026-12-10
 
 **Reactions**

@@ -25,6 +25,8 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // ?window) must stay in OBS: it does the work, the windows only display. Streamer/admins: !f-windows-…
   // views: tasks, challenges, requests, thanks, chat, notes, pomodoro (the animated ring, one window only).
   // pomodoro: true = the pomodoro line shows in this window instead of the main card (one window only).
+  // enabled: false = the window is kept (and its OBS source) but shows nothing. Streamer/admins: !f-windows-enable right off.
+  // background: false = a fully transparent card (text only). Streamer/admins: !f-windows-background right off.
   // title: false | true (the main title) | "Some text" (its own title). Streamer/admins: !f-windows-title right Chat corner.
   // Example: windows: { right: { views: ["chat", "notes"], areas: 2, direction: "rows", title: false, pomodoro: false } },
   windows: {},

@@ -151,6 +151,8 @@ window.FAELYN_WIDGET_COMMANDS = {
       views: { who: "admin", cmd: "win:views" },
       title: { who: "admin", cmd: "win:title" },
       pomo: { who: "admin", cmd: "win:pomo" },
+      enable: { who: "admin", cmd: "win:enable" },
+      background: { who: "admin", cmd: "win:background" },
       remove: { who: "admin", cmd: "win:remove" },
       obs: { who: "admin", cmd: "win:obs" },
       reset: { who: "admin", cmd: "win:reset" },

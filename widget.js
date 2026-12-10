@@ -263,6 +263,10 @@
         views: VIEW_ORDER.filter((v) => Array.isArray(c.views) && (c.views.includes(v) || (v === "pomo" && c.views.includes("pomodoro")))),
         layout: normLayout({ count: c.areas, direction: c.direction, sizes: c.sizes, assign: c.assign }),
         title: !!c.title,
+        // enabled: false = kept (and its OBS source too) but shows nothing.
+        enabled: c.enabled !== false,
+        // background: false = fully transparent card (text only).
+        background: c.background !== false,
         // title: "Some text" = shown, with its own text (else the main title).
         titleText: typeof c.title === "string" ? c.title.trim().slice(0, 60) : "",
       };
@@ -1990,11 +1994,19 @@
 
   // A window as drawn: { views: { tasks: true… }, layout, title, pomo }. "" = the main window (always has
   // the title and pomodoro); an extra one not set up (yet) = null.
+  // A disabled window (enabled: false) shows nothing; what it held (the pomodoro) comes back to the main one.
   function winView(name) {
-    if (!name) return { views: state.views, layout: state.layout, title: true, pomo: !state.pomoWin };
+    const wins = Object.values(state.windows || {});
+    if (!name) {
+      const pomoOff = !state.views.pomo && wins.some((w) => w.views.includes("pomo") && !winOn(w)) && !wins.some((w) => w.views.includes("pomo") && winOn(w));
+      return { views: pomoOff ? { ...state.views, pomo: true } : state.views, layout: state.layout, title: true,
+        pomo: !state.pomoWin || !winOn((state.windows || {})[state.pomoWin]) };
+    }
     const w = (state.windows || {})[name];
-    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, titleText: w.titleText || "", pomo: state.pomoWin === name } : null;
+    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, titleText: w.titleText || "",
+      pomo: state.pomoWin === name, enabled: winOn(w) } : null;
   }
+  function winOn(w) { return !!w && w.enabled !== false; }
   const myWin = () => winView(WINDOW);
   // The pomodoro view is in one window at a time ("" = the main one): putting it somewhere removes it
   // from the others, and shows the pomodoro.
@@ -2007,7 +2019,7 @@
     if (enable) state.pomo.enabled = true;
   }
   // On in the main window or in any extra one: commands for it work.
-  const viewOn = (v) => !!state.views[v] || Object.values(state.windows || {}).some((w) => w.views.includes(v));
+  const viewOn = (v) => !!state.views[v] || Object.values(state.windows || {}).some((w) => winOn(w) && w.views.includes(v));
   const activeViews = (w = myWin()) => (w ? VIEW_ORDER.filter((v) => w.views[v] && (v !== "pomo" || state.pomo.enabled)) : []);
   const areas = [];
   const viewShown = (v) => areas.some((a) => a.current === v && !a.el.hidden);
@@ -2109,6 +2121,11 @@
   }
 
   function render() {
+    // This window is disabled: draw nothing (its OBS source stays where it is).
+    const off = !!WINDOW && !!(state.windows || {})[WINDOW] && !winOn(state.windows[WINDOW]);
+    document.body.classList.toggle("winOff", off);
+    // This window's background switched off: a fully transparent card.
+    document.body.classList.toggle("bgOff", !!WINDOW && ((state.windows || {})[WINDOW] || {}).background === false);
     document.documentElement.dataset.check = state.check ? "on" : "off";
     document.documentElement.dataset.strike = state.strike ? "on" : "off";
     const win = myWin();
@@ -2231,7 +2248,7 @@
       const out = {};
       for (const [n, w] of Object.entries(s.windows)) {
         if (!WIN_NAME.test(n) || !w || Object.keys(out).length >= MAX_WINDOWS) continue;
-        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title,
+        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title, enabled: w.enabled !== false, background: w.background !== false,
           titleText: typeof w.titleText === "string" ? w.titleText.slice(0, 60) : "" };
       }
       state.windows = out;
@@ -2394,12 +2411,13 @@
     const name = String(toks[0] || "").toLowerCase();
     const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
     // The main window (overlay.html without ?window=) is always there: only its line of the pomodoro moves.
-    if (isMainWord(name) && ["views", "title", "remove"].includes(action)) return reply("windowMainFixed");
+    if (isMainWord(name) && action === "background") return reply("windowMainBackground");
+    if (isMainWord(name) && ["views", "title", "remove", "enable"].includes(action)) return reply("windowMainFixed");
     switch (action) {
       case "list": {
         const names = Object.keys(W);
         if (!names.length) return reply("windowsNone");
-        return reply("windowsList", { list: names.map((n) => `${n} (${winViewsText(W[n], lang)})`).join(" · ") });
+        return reply("windowsList", { list: names.map((n) => `${n}${winOn(W[n]) ? "" : " ⏸"} (${winViewsText(W[n], lang)})`).join(" · ") });
       }
       case "views": {
         if (!toks.length) return reply("windowViewsUsage");
@@ -2451,6 +2469,22 @@
         else if (opt === "off" && state.pomoWin === where) state.pomoWin = "";
         if (opt === "on" || opt === "off") changed();
         return reply("windowPomo", { name: main ? P(lang).args.mainWin[0] : name, state: onOff(state.pomoWin === where) });
+      }
+      // on|off: off = a fully transparent background (the main card: !f-settings-background 0).
+      case "background": {
+        const w = W[name];
+        if (!w) return reply("windowNotFound", { name: toks[0] || "?" });
+        const opt = normArg(toks[1] || "");
+        if (opt === "on" || opt === "off") { w.background = opt === "on"; changed(); }
+        return reply("windowBackground", { name, state: onOff(w.background !== false) });
+      }
+      // on|off: a disabled window keeps its settings and OBS source but shows nothing.
+      case "enable": {
+        const w = W[name];
+        if (!w) return reply("windowNotFound", { name: toks[0] || "?" });
+        const opt = normArg(toks[1] || "");
+        if (opt === "on" || opt === "off") { w.enabled = opt === "on"; changed(); }
+        return reply("windowEnabled", { name, state: onOff(winOn(w)) });
       }
       // Adds the window's OBS source again (if it was deleted in OBS), or every window's without a name.
       case "obs": {

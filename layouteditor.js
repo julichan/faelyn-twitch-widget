@@ -10,6 +10,8 @@ window.FaelynLayoutEditor = (container, opts) => {
       window: "Window", main: "Main", newWin: "new window name", add: "Add", views: "Views", title: "Title", pomo: "Pomodoro", bar: "Pomodoro bar",
       on: "on", offWord: "off", sure: "Sure?", badName: "Letters, digits, - or _ (20 max)",
       titlePh: "own title (empty = main title)", set: "Set",
+      bg: "Background", bgHint: "Off: fully transparent card (text only)",
+      enabled: "Shown", disabled: "Off: shows nothing, but keeps its settings and its OBS source",
       obs: "Add it in OBS as a browser source: overlay.html?window={n}",
     },
     fr: {
@@ -19,6 +21,8 @@ window.FaelynLayoutEditor = (container, opts) => {
       window: "Fenêtre", main: "Principale", newWin: "nom de la nouvelle fenêtre", add: "Ajouter", views: "Vues", title: "Titre",
       pomo: "Pomodoro", bar: "Barre pomodoro", on: "oui", offWord: "non", sure: "Sûr ?", badName: "Lettres, chiffres, - ou _ (20 max)",
       titlePh: "titre propre (vide = titre principal)", set: "Valider",
+      bg: "Fond", bgHint: "Non : carte totalement transparente (texte seul)",
+      enabled: "Affichée", disabled: "Non : n'affiche rien, mais garde ses réglages et sa source OBS",
       obs: "Ajoute-la dans OBS en source navigateur : overlay.html?window={n}",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
@@ -125,6 +129,7 @@ window.FaelynLayoutEditor = (container, opts) => {
     winBtns.replaceChildren(el("span", "", T.window));
     for (const n of ["", ...Object.keys(wins())]) {
       const b = el("button", n === sel ? "le-sel" : "", n || T.main);
+      if (n && wins()[n].enabled === false) { b.style.opacity = ".5"; b.title = T.disabled; b.textContent = n + " ⏸"; }
       b.onclick = () => { sel = n; render(); };
       winBtns.append(b);
     }
@@ -146,6 +151,17 @@ window.FaelynLayoutEditor = (container, opts) => {
 
     if (!c.win) return;
     const row2 = el("div", "le-row");
+    // Off: the window shows nothing but keeps its settings and its OBS source.
+    const enOn = c.win.enabled !== false;
+    const en = el("button", enOn ? "" : "le-confirm", `${T.enabled}: ${enOn ? T.on : T.offWord}`);
+    en.title = T.disabled;
+    en.onclick = () => opts.send(`windows-enable ${sel} ${enOn ? "off" : "on"}`);
+    row2.append(en);
+    const bgOn = c.win.background !== false;
+    const bg = el("button", "", `${T.bg}: ${bgOn ? T.on : T.offWord}`);
+    bg.title = T.bgHint;
+    bg.onclick = () => opts.send(`windows-background ${sel} ${bgOn ? "off" : "on"}`);
+    row2.append(bg);
     const titleOn = !!c.win.title;
     const tb = el("button", "", `${T.title}: ${titleOn ? T.on : T.offWord}`);
     tb.onclick = () => opts.send(`windows-title ${sel} ${titleOn ? "off" : "on"}`);
