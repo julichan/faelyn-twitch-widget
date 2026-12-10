@@ -12,7 +12,7 @@
       title: "Title", set: "Set", remove: "Remove", titleDefault: "Default (channel + clock)", fromConfig: "From config", views: "Views", tasks: "Tasks",
       challenges: "Challenges", requests: "Requests", notes: "Notes", pomoView: "Pomodoro graphic", groupBy: "Group challenges by", byChallenge: "challenge",
       byUser: "user", pomoStyle: "Graphic style", styleRing: "Ring", styleTomato: "Tomato", styleHourglass: "Hourglass", styleBar: "Bar",
-      styleAstral: "Astral (moon)", styleTech: "Tech (HUD)", styleNature: "Nature (plant)", styleWriting: "Writing (quill)", styleReading: "Reading (book)",
+      styleAstral: "Astral (orbit)", styleTech: "Tech (HUD)", styleNature: "Nature (plant)", styleWriting: "Writing (quill)", styleReading: "Reading (book)",
       pomodoro: "Pomodoro", focus: "Focus", break: "Break", cycles: "Cycles", start: "Start",
       pause: "Pause", resume: "Resume", skip: "Skip", stop: "Stop", auto: "Auto", show: "Show", clearAll: "Clear all",
       add: "Add", givePoints: "Give points (challenge, login, +5 / -5 / 10)", ok: "OK", moderation: "Moderation",
@@ -29,13 +29,19 @@
       presetWide: "Wide strip 900×300", sourceNone: "overlay source not found: set obsWebSocket.sourceName in connection.js",
       sourceSearching: "looking for the overlay source…", sizeDone: "Card resized", sizeFailed: "OBS refused: {error}", thanksInfo: "Thanks: {present} subscriber(s) and {followers} follower(s) here this stream, {known} known · {live}{note}",
       followersNoScope: " · followers not counted: run setup.html again",
+      tabLive: "Live", tabDisplay: "Display", tabWindows: "Windows", mainCard: "Main card", newWindow: "New window",
+      newWindowHint: "Letters, digits, - or _. With the OBS connection, its browser source is added to the current scene.",
+      obsInScene: "✔ in the scene", obsHidden: "hidden in the scene", obsOtherScene: "not in this scene", obsMissing: "no OBS source",
+      obsUnknown: "OBS not connected", showSrc: "Show", hideSrc: "Hide", addObs: "Add to OBS", titleOnOff: "Title", pomoLine: "Pomodoro line",
+      you: "you", pomoNowhere: "Pomodoro hidden", pomoGraphicIn: "Graphic in {where}", pomoLineIn: "Line in {where}", mainWhere: "the main card",
+      winWhere: "window {name}", noWindows: "No extra window yet.", resized: "Resized",
       live: "live", offline: "offline (not counting)",
     },
     fr: {
       title: "Titre", set: "Valider", remove: "Retirer", titleDefault: "Par défaut (chaîne + horloge)", fromConfig: "Celui de config", views: "Vues", tasks: "Tâches",
       challenges: "Défis", requests: "Demandes", notes: "Notes", pomoView: "Pomodoro graphique", groupBy: "Grouper les défis par", byChallenge: "défi",
       byUser: "utilisateur", pomoStyle: "Style graphique", styleRing: "Anneau", styleTomato: "Tomate", styleHourglass: "Sablier", styleBar: "Jauge",
-      styleAstral: "Astral (lune)", styleTech: "Tech (HUD)", styleNature: "Nature (plante)", styleWriting: "Écriture (plume)", styleReading: "Lecture (livre)",
+      styleAstral: "Astral (orbite)", styleTech: "Tech (HUD)", styleNature: "Nature (plante)", styleWriting: "Écriture (plume)", styleReading: "Lecture (livre)",
       pomodoro: "Pomodoro", focus: "Concentration", break: "Pause", cycles: "Cycles",
       start: "Démarrer", pause: "Pause", resume: "Reprendre", skip: "Passer", stop: "Arrêter", auto: "Auto",
       show: "Afficher", clearAll: "Tout retirer", add: "Ajouter", givePoints: "Donner des points (défi, login, +5 / -5 / 10)",
@@ -54,6 +60,12 @@
       sourceNone: "source de l'overlay introuvable : renseigne obsWebSocket.sourceName dans connection.js",
       sourceSearching: "recherche de la source de l'overlay…", sizeDone: "Carte redimensionnée", sizeFailed: "OBS a refusé : {error}", thanksInfo: "Merci : {present} abonné(s) et {followers} follower(s) présent(s), {known} connu(s) · {live}{note}",
       followersNoScope: " · followers non comptés : relance setup.html",
+      tabLive: "Live", tabDisplay: "Affichage", tabWindows: "Fenêtres", mainCard: "Carte principale", newWindow: "Nouvelle fenêtre",
+      newWindowHint: "Lettres, chiffres, - ou _. Avec la connexion OBS, sa source navigateur est ajoutée à la scène actuelle.",
+      obsInScene: "✔ dans la scène", obsHidden: "masquée dans la scène", obsOtherScene: "pas dans cette scène", obsMissing: "pas de source OBS",
+      obsUnknown: "OBS non connecté", showSrc: "Afficher", hideSrc: "Masquer", addObs: "Ajouter à OBS", titleOnOff: "Titre", pomoLine: "Ligne pomodoro",
+      you: "toi", pomoNowhere: "Pomodoro masqué", pomoGraphicIn: "Graphique dans {where}", pomoLineIn: "Ligne dans {where}", mainWhere: "la carte principale",
+      winWhere: "la fenêtre {name}", noWindows: "Pas encore de fenêtre en plus.", resized: "Redimensionnée",
       live: "en live", offline: "hors live (pas de comptage)",
     },
   }[lang];
@@ -89,6 +101,30 @@
     },
   }) : null;
   const layoutEditor = window.FaelynLayoutEditor ? window.FaelynLayoutEditor(document.getElementById("layoutBox"), { lang, send: (c) => send(c) }) : null;
+
+  // Tabs: one section at a time (the last one is remembered).
+  function showTab(name) {
+    for (const el of document.querySelectorAll("#tabs button, .tab")) el.classList.toggle("on", el.dataset.tab === name);
+    try { localStorage.setItem("faelyn-panel-tab", name); } catch (e) { /* not kept */ }
+    if (name === "windows") refreshObs();
+  }
+  for (const b of document.querySelectorAll("#tabs button")) {
+    b.title = b.querySelector(".lb").textContent;
+    b.onclick = () => showTab(b.dataset.tab);
+  }
+
+  // Command bar at the bottom, with guidance above it (as in the playground); always sent as the streamer.
+  const prefixOf = () => (state && state.prefix) || "!f-";
+  const guide = window.FaelynCommandGuide ? window.FaelynCommandGuide({
+    container: $("cmdguide"), users: { streamer: { name: t("you"), badges: [], label: "" } }, badge: () => document.createElement("span"),
+    examples: window.FAELYN_COMMAND_EXAMPLES, prefix: prefixOf, langs: () => (state && state.langs) || [lang],
+    current: () => "streamer", setCurrent: () => {}, fixedUser: true, commandsOnly: true,
+    send: (text) => {
+      const p = prefixOf();
+      send(text.toLowerCase().startsWith(p) ? text.slice(p.length) : text.replace(/^!/, ""));
+      if (/^(!?\S*-)?(windows|win|fenetres|fenêtres)/i.test(text)) setTimeout(refreshObs, 1200);
+    },
+  }) : null;
   let toastTimer = 0;
 
   function toast(msg) {
@@ -136,114 +172,10 @@
     if (document.activeElement !== el) el.value = value;
   }
 
-  function fmt(ms) {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(s / 3600);
-    const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-    const sec = String(s % 60).padStart(2, "0");
-    return h ? `${h}:${m}:${sec}` : `${m}:${sec}`;
-  }
-
-  let clockSkew = 0;
-
-  function pomoLine() {
-    const p = state.pomo;
-    if (p.phase === "done") return `✅ ${t("done")} · ${p.cycles}/${p.cycles}`;
-    if (p.phase === "idle") return `🍅 ${t("idle")} ${fmt(p.focus * 60000)} · 0/${p.cycles}`;
-    const left = p.paused ? p.remaining : p.endsAt - (Date.now() + clockSkew);
-    const icon = p.phase === "break" ? `☕ ${t("break")}` : `🍅 ${t("focus")}`;
-    return `${icon} ${fmt(left)}${p.paused ? " ⏸ " + t("paused") : ""} · ${p.cycle}/${p.cycles}`;
-  }
 
   function render() {
     if (!state) return;
     const s = state;
-    $("titleNow").textContent = s.title || t("noTitle");
-    setInput("titleInput", s.title || "");
-
-    $("vTasks").classList.toggle("on", !!s.views.tasks);
-    $("vChallenges").classList.toggle("on", !!s.views.challenges);
-    $("vRequests").classList.toggle("on", !!s.views.requests);
-    $("vThanks").classList.toggle("on", !!s.views.thanks);
-    $("vChat").classList.toggle("on", !!s.views.chat);
-    $("vNotes").classList.toggle("on", !!s.views.notes);
-    $("vPomoView").classList.toggle("on", !!s.views.pomo);
-    if (s.pomoStyle && document.activeElement !== $("pStyle")) $("pStyle").value = s.pomoStyle;
-    setInput("chatCount", s.chatCount || 8);
-    const th = s.thanks || { present: 0, known: 0, live: false };
-    $("thanksInfo").textContent = t("thanksInfo", { present: th.present, followers: th.followers || 0, known: th.known, live: t(th.live ? "live" : "offline"),
-      note: th.followersMode === "noScope" ? t("followersNoScope") : "" });
-    $("groupBy").value = s.groupBy === "user" ? "users" : "challenges";
-
-    const p = s.pomo;
-    setInput("pFocus", p.focus);
-    setInput("pBreak", p.brk);
-    setInput("pCycles", p.cycles);
-    const running = p.phase === "focus" || p.phase === "break";
-    $("pPause").textContent = running && p.paused ? t("resume") : t("pause");
-    $("pPause").disabled = !running;
-    $("pSkip").disabled = !running;
-    $("pAuto").classList.toggle("on", !!p.auto);
-    $("pShow").classList.toggle("on", !!p.enabled);
-    renderPomoClock();
-
-    $("reqCount").textContent = String(s.requests.length);
-    const rl = $("reqList");
-    rl.replaceChildren();
-    if (!s.requests.length) rl.append(Object.assign(document.createElement("div"), { className: "muted", textContent: t("none") }));
-    for (const r of s.requests) {
-      const it = document.createElement("div");
-      it.className = "item";
-      const txt = document.createElement("div");
-      txt.className = "txt";
-      txt.textContent = `${r.n}. ${r.text}`;
-      const by = document.createElement("div");
-      by.className = "by";
-      by.textContent = r.name;
-      txt.append(by);
-      it.append(txt, button("✅", "ok", () => send(`requests-done ${r.n}`)), button("❌", "bad", () => send(`requests-refuse ${r.n}`)));
-      rl.append(it);
-    }
-
-    $("chCount").textContent = String(s.challenges.length);
-    const cl = $("chList");
-    cl.replaceChildren();
-    const sel = $("gpCh");
-    const keep = sel.value;
-    sel.replaceChildren();
-    for (const c of s.challenges) {
-      sel.append(Object.assign(document.createElement("option"), { value: String(c.n), textContent: `${c.n}. ${c.name}` }));
-      const box = document.createElement("div");
-      box.className = "ch";
-      const h = document.createElement("h4");
-      const name = document.createElement("span");
-      name.textContent = `${c.n}. ${c.name}`;
-      const tools = document.createElement("span");
-      tools.className = "row";
-      tools.append(
-        button(t("join"), c.join ? "on" : "", () => send(`challenges-open ${c.n} ${c.join ? "off" : "on"}`)),
-        button(t("self"), c.self ? "on" : "", () => send(`challenges-selfpoints ${c.n} ${c.self ? "off" : "on"}`)),
-        button("🗑", "bad", (b) => confirmClick(b, () => send(`challenges-remove ${c.n}`))),
-      );
-      h.append(name, tools);
-      box.append(h);
-      if (!c.people.length) box.append(Object.assign(document.createElement("div"), { className: "muted", textContent: t("nobody") }));
-      for (const person of c.people) {
-        const row = document.createElement("div");
-        row.className = "person";
-        row.append(
-          Object.assign(document.createElement("span"), { className: "n", textContent: person.name }),
-          Object.assign(document.createElement("span"), { className: "p", textContent: String(person.points) }),
-          button("−1", "", () => send(`challenges-points @${person.login} ${c.n} -1`)),
-          button("+1", "", () => send(`challenges-points @${person.login} ${c.n} +1`)),
-          button("+5", "", () => send(`challenges-points @${person.login} ${c.n} +5`)),
-          button("✕", "bad", (b) => confirmClick(b, () => send(`challenges-leave ${c.n} @${person.login}`))),
-        );
-        box.append(row);
-      }
-      cl.append(box);
-    }
-    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
 
     if (notesUI && s.notes) {
       notesUI.update(s);
@@ -256,12 +188,15 @@
     if (inboxUI && s.inbox) {
       const n = inboxUI.update(s);
       $("inboxCount").textContent = n ? `${n} ●` : "";
+      $("inboxBadge").textContent = n ? String(n) : "";
     }
     if (layoutEditor && s.layout) {
       layoutEditor.update(s);
       $("layoutSmall").textContent = `${s.layout.count} · ${s.layout.sizes.map(Math.round).join("/")}`;
     }
     $("taskCount").textContent = t("openTasks", { open: s.tasks.open, done: s.tasks.done });
+    renderWindows();
+    if (guide && !guideReady) { guideReady = true; guide.refresh(); }
     $("mCheck").classList.toggle("on", !!s.check);
     $("mStrike").classList.toggle("on", !!s.strike);
     $("mReactions").classList.toggle("on", !!s.funOn);
@@ -274,43 +209,113 @@
     $("mMentions").disabled = !s.fun || !s.funOn;
   }
 
-  function renderPomoClock() {
-    if (!state) return;
-    const line = pomoLine();
-    $("pomoStatus").textContent = line;
-    $("pomoSmall").textContent = state.pomo.enabled ? line : "";
+  let guideReady = false;
+
+  // ---- Windows tab: each window's views, title, pomodoro line, and its OBS source (scene status, size) ----
+  let obsInfo = null; // { scene, sources: { "" | window name: { name, width, height, inScene, enabled, itemId } } }
+  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat", "notes", "pomo"];
+  const viewLabel = (v) => (v === "pomo" ? t("pomodoro") : t(v));
+
+  async function refreshObs() {
+    if (DEMO || !bridge || !bridge.isReady()) { renderWindows(); return; }
+    try {
+      const sc = await bridge.request("GetCurrentProgramScene");
+      const scene = sc.currentProgramSceneName || sc.sceneName;
+      const items = (await bridge.request("GetSceneItemList", { sceneName: scene })).sceneItems || [];
+      const sources = {};
+      for (const x of await bridge.overlaySources()) {
+        if (x.win in sources) continue;
+        const it = items.find((i) => i.sourceName === x.name);
+        sources[x.win] = { name: x.name, width: x.width, height: x.height, inScene: !!it, enabled: !!(it && it.sceneItemEnabled), itemId: it ? it.sceneItemId : null };
+      }
+      obsInfo = { scene, sources };
+    } catch (e) { obsInfo = null; }
+    $("sceneName").textContent = obsInfo ? `🎬 ${obsInfo.scene}` : "";
+    renderWindows();
   }
 
-  $("titleSet").onclick = () => { const v = $("titleInput").value.trim(); if (v) send(`settings-title ${v}`); };
-  $("titleInput").onkeydown = (e) => { if (e.key === "Enter") $("titleSet").click(); };
-  $("titleOff").onclick = () => send("settings-title off");
-  $("titleReset").onclick = () => send("settings-title reset");
-  $("vTasks").onclick = () => send(`tasks-config ${state && state.views.tasks ? "off" : "on"}`);
-  $("vChallenges").onclick = () => send(`challenges-config ${state && state.views.challenges ? "off" : "on"}`);
-  $("vRequests").onclick = () => send(`requests-config ${state && state.views.requests ? "off" : "on"}`);
-  $("vNotes").onclick = () => send(`notes-config ${state && state.views.notes ? "off" : "on"}`);
-  $("vPomoView").onclick = () => send(`pomo-config graphic ${state && state.views.pomo ? "off" : "on"}`);
-  $("vChat").onclick = () => send(`chat-config ${state && state.views.chat ? "off" : "on"}`);
-  $("chatCount").onchange = (e) => { const n = parseInt(e.target.value, 10); if (n > 0) send(`chat-config ${n}`); };
-  $("vThanks").onclick = () => send(`thanks-config ${state && state.views.thanks ? "off" : "on"}`);
+  function obsStatus(win) {
+    if (!obsInfo) return { cls: "", text: t("obsUnknown") };
+    const src = obsInfo.sources[win];
+    if (!src) return { cls: "bad", text: t("obsMissing") };
+    if (!src.inScene) return { cls: "warn", text: `${t("obsOtherScene")} · ${src.width}×${src.height}` };
+    return src.enabled ? { cls: "ok", text: `${t("obsInScene")} · ${src.width}×${src.height}` } : { cls: "warn", text: `${t("obsHidden")} · ${src.width}×${src.height}` };
+  }
+
+  async function setVisible(win, on) {
+    const src = obsInfo && obsInfo.sources[win];
+    if (DEMO) return toast(`→ ${on ? t("showSrc") : t("hideSrc")} ${win || t("mainCard")}`);
+    if (!src || src.itemId === null) return;
+    try { await bridge.request("SetSceneItemEnabled", { sceneName: obsInfo.scene, sceneItemId: src.itemId, sceneItemEnabled: on }); }
+    catch (e) { toast(t("sizeFailed", { error: e.message })); }
+    refreshObs();
+  }
+
+  async function resizeWindow(win, w, h) {
+    w = Math.round(Number(w));
+    h = Math.round(Number(h));
+    if (!(w >= 100 && h >= 60)) return toast("?");
+    if (DEMO) return toast(`→ ${win} ${w}×${h}`);
+    const src = obsInfo && obsInfo.sources[win];
+    if (!src) return toast(t("obsMissing"));
+    try { await bridge.setSourceSize(src.name, w, h); toast(t("resized")); } catch (e) { toast(t("sizeFailed", { error: e.message })); }
+    refreshObs();
+  }
+
+  function renderWindows() {
+    if (!state) return;
+    const box = $("winList");
+    // Don't rebuild under the cursor (a size being typed).
+    if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text !== undefined ? { textContent: text } : {});
+    const main = obsStatus("");
+    const mo = $("mainObs");
+    mo.replaceChildren(el("span", "obs " + main.cls, main.text));
+    const ms = obsInfo && obsInfo.sources[""];
+    if (ms && ms.inScene) mo.append(button(ms.enabled ? t("hideSrc") : t("showSrc"), "", () => setVisible("", !ms.enabled)));
+    const wins = state.windows || {};
+    const names = Object.keys(wins);
+    box.replaceChildren();
+    let missing = 0;
+    if (!names.length) box.append(el("div", "block muted", t("noWindows")));
+    for (const name of names) {
+      const w = wins[name];
+      const st = obsStatus(name);
+      if (st.cls === "bad") missing++;
+      const b = el("div", "block win");
+      const h = el("h3");
+      h.append(el("span", "", `🪟 ${name}`), el("small", "obs " + st.cls, st.text));
+      const chips = el("div", "chips");
+      for (const v of VIEWS) {
+        const on = (w.views || []).includes(v);
+        chips.append(button(viewLabel(v), on ? "on" : "", () => { send(`windows-views ${name} ${on ? "-" : "+"}${v}`); }));
+      }
+      const row = el("div", "row");
+      row.append(
+        button(`${t("titleOnOff")}`, w.title ? "on" : "", () => send(`windows-title ${name} ${w.title ? "off" : "on"}`)),
+        button(`${t("pomoLine")}`, state.pomoWin === name ? "on" : "", () => send(`windows-pomo ${name} ${state.pomoWin === name ? "off" : "on"}`)),
+      );
+      const obsRow = el("div", "row");
+      const src = obsInfo && obsInfo.sources[name];
+      if (src && src.inScene) obsRow.append(button(src.enabled ? t("hideSrc") : t("showSrc"), "", () => setVisible(name, !src.enabled)));
+      if (obsInfo && !src) obsRow.append(button(t("addObs"), "", () => { send(`windows-obs ${name}`); setTimeout(refreshObs, 1500); }));
+      if (src || DEMO) {
+        const wi = el("input");
+        wi.type = "number";
+        wi.value = src ? src.width : 380;
+        const hi = el("input");
+        hi.type = "number";
+        hi.value = src ? src.height : 600;
+        obsRow.append(wi, el("span", "muted", "×"), hi, button(t("apply"), "", () => resizeWindow(name, wi.value, hi.value)));
+      }
+      obsRow.append(button("🗑", "bad", (btn) => confirmClick(btn, () => { send(`windows-remove ${name}`); setTimeout(refreshObs, 1500); })));
+      b.append(h, chips, row, obsRow, el("div", "muted", `overlay.html?window=${name}`));
+      box.append(b);
+    }
+    $("winBadge").textContent = missing ? String(missing) : "";
+  }
+
   $("mThanksReset").onclick = () => confirmClick($("mThanksReset"), () => send("thanks-clear"));
-  $("groupBy").onchange = (e) => send(`challenges-config group ${e.target.value}`);
-  $("pStart").onclick = () => send(`pomo-start ${$("pFocus").value || 25} ${$("pBreak").value || 5} ${$("pCycles").value || 4}`);
-  $("pPause").onclick = () => send(state && state.pomo.paused ? "pomo-resume" : "pomo-pause");
-  $("pSkip").onclick = () => send("pomo-skip");
-  $("pStyle").onchange = (e) => send(`pomo-config style ${e.target.value}`);
-  $("pStop").onclick = (b) => confirmClick($("pStop"), () => send("pomo-stop"));
-  $("pAuto").onclick = () => send(`pomo-config auto ${state && state.pomo.auto ? "off" : "on"}`);
-  $("pShow").onclick = () => send(`pomo-config ${state && state.pomo.enabled ? "off" : "on"}`);
-  $("reqClear").onclick = () => confirmClick($("reqClear"), () => send("requests-clear"));
-  $("chAdd").onclick = () => { const v = $("chName").value.trim(); if (v) { send(`challenges-add ${v}`); $("chName").value = ""; } };
-  $("chName").onkeydown = (e) => { if (e.key === "Enter") $("chAdd").click(); };
-  $("gpGo").onclick = () => {
-    const login = $("gpLogin").value.trim().replace(/^@/, "").toLowerCase();
-    const pts = $("gpPts").value.trim();
-    if (!login || !/^[+-]?\d{1,6}$/.test(pts) || !$("gpCh").value) return toast("?");
-    send(`challenges-points @${login} ${$("gpCh").value} ${pts}`);
-  };
   $("mClean").onclick = () => send("tasks-clean all");
   $("mReset").onclick = () => confirmClick($("mReset"), () => send("tasks-reset"));
   $("mCheck").onclick = () => send(`tasks-config check ${state && state.check ? "off" : "on"}`);
@@ -320,7 +325,11 @@
   $("mSmileys").onchange = (e) => send(`reactions-config smileys ${e.target.value}`);
   $("mSounds").onclick = () => send(`reactions-config sounds ${state && state.funSound ? "off" : "on"}`);
 
-  setInterval(renderPomoClock, 500);
+  function savedTab() {
+    let name = "";
+    try { name = localStorage.getItem("faelyn-panel-tab") || ""; } catch (e) { /* not kept */ }
+    return document.querySelector(`#tabs button[data-tab="${name}"]`) ? name : "layout";
+  }
 
   function demoHistory(q) {
     const all = [
@@ -363,6 +372,14 @@
       toast(t("sizeDone"));
     } catch (e) { toast(t("sizeFailed", { error: e.message })); }
   }
+  $("winAdd").onclick = () => {
+    const n = $("winName").value.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,19}$/.test(n) || /^\d+$/.test(n)) return toast("?");
+    send(`windows-views ${n} none`);
+    $("winName").value = "";
+    setTimeout(refreshObs, 1500);
+  };
+  $("winName").onkeydown = (e) => { if (e.key === "Enter") $("winAdd").click(); };
   $("sizeApply").onclick = () => applySize($("cardW").value, $("cardH").value);
   $("sizeFind").onclick = () => findSource();
   for (const b of document.querySelectorAll("#sizeBox .preset")) b.onclick = () => applySize(b.dataset.w, b.dataset.h);
@@ -382,6 +399,9 @@
       inboxOptions: { questions: false, newChatters: true, ping: true }, inboxOn: true, historyOn: true,
       notes: { current: "rules", pages: [{ name: "rules", text: "# Chat rules\n- Be **kind**\n- No spoilers" }, { name: "schedule", text: "# This week\n- Mon: study" }] },
       presets: { "Study session": { saved: now - 86400000, settings: {} }, "Just chatting": { saved: now - 3600000, settings: {} } },
+      windows: { right: { views: ["chat", "notes"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: false },
+        top: { views: ["pomo"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: true } },
+      pomoWin: "",
       groupBy: "challenge", title: "Study with me", check: true, strike: true, fun: true, funOn: true, funSound: true, smileys: "only", mentions: true,
       pomo: { enabled: true, phase: "focus", cycle: 2, cycles: 4, focus: 25, brk: 5, auto: true, paused: false, endsAt: now + 1122000, remaining: 0 },
       tasks: { people: 4, open: 6, done: 5 }, thanks: { present: 3, followers: 2, known: 27, live: true, followersMode: "on" },
@@ -391,18 +411,22 @@
         { n: 2, name: "Pages read", join: true, self: true, people: [{ login: "mevdione", name: "Mevdione", points: 30 }] },
       ],
     };
+    obsInfo = { scene: "Study", sources: { "": { name: "Faelyn widget", width: 380, height: 600, inScene: true, enabled: true, itemId: 1 },
+      right: { name: "Faelyn window right", width: 380, height: 600, inScene: true, enabled: false, itemId: 2 } } };
+    $("sceneName").textContent = "🎬 Study";
     render();
     overlaySource = { name: "Faelyn widget", width: 380, height: 600 };
     showSource();
+    showTab(savedTab());
     return;
   }
 
   const o = cfg.obsWebSocket || {};
-  if (!o.enabled || !window.FaelynObsBridge) { conn("", "disabled"); return; }
+  if (!o.enabled || !window.FaelynObsBridge) { conn("", "disabled"); showTab(savedTab()); return; }
   bridge = window.FaelynObsBridge({
     url: o.url, password: o.password,
     onStatus: (st) => {
-      if (st === "connected") { conn("wait", "waiting"); bridge && bridge.send({ kind: "hello" }); setTimeout(findSource, 300); }
+      if (st === "connected") { conn("wait", "waiting"); bridge && bridge.send({ kind: "hello" }); setTimeout(findSource, 300); setTimeout(refreshObs, 500); }
       else if (st === "badPassword") conn("", "badPassword");
       else { state = null; conn("", "connecting"); }
     },
@@ -412,10 +436,11 @@
       if (m.kind === "presetImported") { if (presetUI) presetUI.imported(m); return; }
       if (m.kind !== "state") return;
       state = m.state;
-      clockSkew = (state.pomo.now || Date.now()) - Date.now();
       conn("ok", "connected");
       render();
     },
   });
   setInterval(() => { if (bridge && bridge.isReady() && !state) bridge.send({ kind: "hello" }); }, 3000);
+  setInterval(refreshObs, 8000);
+  showTab(savedTab());
 })();

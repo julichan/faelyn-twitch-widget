@@ -11,7 +11,7 @@ third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
 (challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `connection.js` / `features.js` / `appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` (interactive try-out), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
+`setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
 
 [Watch the demo video](demo.mp4): commands typed in chat and the overlay reacting.
 
@@ -19,9 +19,12 @@ Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `c
 
 Nothing here touches Twitch or the real list.
 
-- **`playground.html`** (best way to try everything): one overlay next to a fake Twitch chat. Pick who
-  is typing (streamer, moderator, subscriber, VIP, viewer), type `!f-…` commands or click the
-  shortcut buttons (each shows the command it types), and watch the overlay react and the bot reply.
+- **`playground.html`** (best way to try everything): the overlay with a fake Twitch chat log beside it (tall
+  card) or under it (wide card), and the control panel's sections (inbox, chat history, notes, presets,
+  layout) as tabs on the right. Type in the **command bar** at the bottom: pick who is typing (streamer,
+  moderator, subscriber, VIP, viewer), then a chat message or a `!f-…` command. While you type, guidance opens
+  above the bar: the categories, then the actions with their arguments, what they do and who may use them,
+  then examples to click (Tab completes, ↑ ↓ choose, Enter sends). Watch the overlay react and the bot reply.
   Settings at the top: language (English / French / both), background opacity, test background,
   "New stream" (for the Thanks counts) and reset. Card size: Width / Height fields above the overlay,
   a presets dropdown, or drag its bottom-right corner, like changing the OBS source's Width × Height. Pomodoro durations can be as short as 0.1 min
@@ -111,6 +114,17 @@ card on the left, chat and notes in a "right" window on the right.
    sees no data.
 3. Give it the size you like (it fits itself, like the main card).
 
+**With the OBS connection on** (`obsWebSocket.enabled` in `connection.js`, as for the control panel), steps 2
+and 3 are automatic: creating a window adds its browser source "Faelyn window right" to the current scene,
+with the right address, the main source's size, to the right of the overlay sources already there; removing
+the window deletes that source (only the one showing `?window=right`). Loading a preset or
+`!f-windows-reset` adds and deletes sources the same way, so a preset can switch between window setups.
+It goes through the main overlay's single OBS connection; the windows never connect to OBS or Twitch.
+The bot says in chat what it did in OBS.
+
+**The main window** is the source showing `overlay.html` without `?window=`. It can't be removed (its views
+are switched with `!f-<view>-config on|off`), and the OBS sync never touches it.
+
 How it works: the main source (no `?window`) still does everything: it reads chat, runs the commands,
 saves, plays the sounds, answers. Extra windows only **display** what it saved (they follow it within a
 fraction of a second), so the main source must stay in the scene collection, even hidden, and keep
@@ -127,7 +141,8 @@ which command creates it.
 | `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
 | `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
 | `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
-| `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (its OBS source shows the red bar) |
+| `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (and its OBS source with the OBS connection on; otherwise it shows the red bar) |
+| `!f-windows-obs right` | `!f-fenetres-obs droite` | Adds the window's OBS source again if it's missing (no name: every window's) |
 | `!f-windows-reset` | `!f-fenetres-reset` | Back to `windows` in `appearance.js` |
 
 **Layout of a window:** every `!f-layout-…` command takes the window's name, anywhere after the action:
@@ -497,8 +512,8 @@ left in the phase, with the status and the time left written over it and the cyc
 - **Hourglass** (`hourglass` / `sablier`): sand running from the top bulb to the bottom; the glass flips
   over at each new phase.
 - **Bar** (`bar` / `jauge`): a wide gauge draining from the right, stripes moving inside. Suits a wide strip.
-- **Astral** (`astral` / `astral`): a night sky; the moon wanes from full to new as the time runs out, a
-  satellite orbits with the time gone by, stars twinkle, a shooting star now and then.
+- **Astral** (`astral` / `astral`): a night sky; a glowing orbit trail shrinks as the time runs out, a
+  small ringed planet travelling at its end; stars twinkle, a shooting star now and then.
 - **Tech** (`tech` / `tech`): a HUD; 48 segments light up with the progress, a percentage, rings spinning,
   a scan line sweeping a hexagon, monospace digits.
 - **Nature** (`nature` / `nature`): a plant grows in its pot as time goes by: stem, leaves one by one, a
@@ -564,19 +579,29 @@ sound plays one minute later.
 
 ## Control panel (OBS dock)
 
-`control.html` is a control panel for the streamer, docked inside OBS. It does everything the
-streamer/admin commands do, with buttons, and nothing appears in chat (except announcements meant for
+`control.html` is a control panel for the streamer, docked inside OBS. It sends the streamer/admin
+commands from its command bar and a few tabs, and nothing appears in chat (except announcements meant for
 viewers, like "✅ Request 1 done"). The chat commands keep working too.
 
-- **Title**: text field, remove, back to the one in `appearance.js`.
-- **Views**: tasks / challenges / requests / thanks / chat / notes toggles, challenge grouping.
-- **Notes**: the note editor (see [Notes](#notes)).
-- **Pomodoro**: live countdown; focus, break and cycles fields with Start; pause/resume, skip, stop,
-  auto, show.
-- **Requests**: the pending list with ✅ / ❌ per request, clear all.
-- **Challenges**: add, open joining / own points, remove; per person −1 / +1 / +5 / remove; a "give
-  points" form (challenge, login, `+5`, `-5` or `10`).
-- **Moderation**: clear finished tasks, reset all tasks, checkmark / strikethrough, sound commands.
+It's one column made for a small dock (300 × 400 is fine): the connection and the current OBS scene on
+top, then a row of tabs (icons; their names show when the dock is wider than 640 px), the chosen tab in
+the middle, and a **command bar** at the bottom. Type any command there (the `!f-` can be left out): as in
+the playground, guidance opens above it while you type (categories, actions with their arguments, what they
+do, examples), Tab completes, Enter sends. Commands are sent as the streamer.
+
+Most things are done with commands in the bar (pomodoro, requests, challenges, views, title…); the tabs keep what
+is easier with buttons:
+
+- **▦ Layout**: the layout editor (see [Layout](#layout-split-areas)), main card and windows.
+- **🪟 Windows**: the main card and each extra window with its OBS source: in the scene / hidden / in
+  another scene / missing, with Show / Hide, size (Width × Height, Apply; presets for the main card), **Add
+  to OBS** when the source is missing; per window its views, title and pomodoro line, and 🗑. A field creates
+  a new window. The tab's badge counts windows without an OBS source.
+- **✉ Inbox** (badge: unread), **🕘 Chat history**, **📝 Notes** (see [Notes](#notes)), **💾 Presets**.
+- **🛡 Moderation**: clear finished tasks, reset all tasks, checkmark / strikethrough, reactions, sounds,
+  smileys, mentions, reset the thanks counts.
+
+The last tab used is remembered.
 
 Destructive buttons (remove, stop, reset, clear) need a second click within 3 seconds. The panel uses
 the first language in `languages`. Preview it without OBS: `control.html?demo`.

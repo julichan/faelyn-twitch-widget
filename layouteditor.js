@@ -204,9 +204,9 @@ window.FaelynLayoutEditor = (container, opts) => {
     for (const v of VIEWS) {
       if (c.views[v]) continue;
       const where = L.assign[v] ? ` → ${L.assign[v]}` : "";
-      const c = chip(v, "off", T.off + where);
-      c.textContent = T[v] + where;
-      tray.append(c);
+      const off = chip(v, "off", T.off + where);
+      off.textContent = T[v] + where;
+      tray.append(off);
     }
     root.append(tray, el("div", "le-hint", T.hint));
   }

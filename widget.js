@@ -1647,6 +1647,73 @@
   }
 
   let bridge = null;
+
+  // ---- OBS browser sources of the extra windows, through this overlay's one OBS connection ----
+  // (the windows themselves never connect to OBS). Each window's source shows overlay.html?window=<name>.
+  async function obsOverlays() {
+    return (await bridge.overlaySources()).map((x) => ({ name: x.name, st: x.settings, win: x.win }));
+  }
+  // The window's address, from the main source's: a local file becomes OBS's own http://absolute/ address,
+  // so the window shares the main source's saved data.
+  function obsUrl(main, name) {
+    const st = main.st;
+    if (st.is_local_file && st.local_file) return "http://absolute/" + encodeURI(String(st.local_file).replace(/\\/g, "/")) + "?window=" + name;
+    const u = new URL(st.url);
+    u.searchParams.set("window", name);
+    return u.toString();
+  }
+  let obsQueue = Promise.resolve();
+  function obsSyncWindows(added, removed, reply) {
+    if (FOLLOWER || !bridge || !bridge.isReady() || (!added.length && !removed.length)) return;
+    obsQueue = obsQueue.then(() => obsSync(added, removed, reply)).catch((e) => console.warn("faelyn-widget: OBS windows", e));
+  }
+  async function obsSync(added, removed, reply) {
+    const all = await obsOverlays();
+    for (const name of removed) {
+      for (const src of all.filter((x) => x.win === name)) {
+        await bridge.request("RemoveInput", { inputName: src.name });
+        reply("windowObsRemoved", { source: src.name });
+      }
+    }
+    const todo = added.filter((n) => !all.some((x) => x.win === n));
+    if (!todo.length) return;
+    const main = all.find((x) => !x.win);
+    if (!main) { for (const name of todo) reply("windowObsNoMain", { name }); return; }
+    const sc = await bridge.request("GetCurrentProgramScene");
+    const sceneName = sc.currentProgramSceneName || sc.sceneName;
+    // Same size as the main source, in a row to the right of the overlay sources already in the scene.
+    const where = async (src) => {
+      try {
+        const id = (await bridge.request("GetSceneItemId", { sceneName, sourceName: src.name })).sceneItemId;
+        return (await bridge.request("GetSceneItemTransform", { sceneName, sceneItemId: id })).sceneItemTransform;
+      } catch (e) { return null; } // not in this scene
+    };
+    const tr = await where(main);
+    let x = tr ? tr.positionX + tr.width + 20 : 0;
+    for (const src of all.filter((s2) => s2.win && !removed.includes(s2.win))) {
+      const t2 = await where(src);
+      if (t2) x = Math.max(x, t2.positionX + t2.width + 20);
+    }
+    const w = Number(main.st.width) || (tr && tr.sourceWidth) || 380;
+    const h = Number(main.st.height) || (tr && tr.sourceHeight) || 600;
+    for (const name of todo) {
+      const inputName = `Faelyn window ${name}`;
+      try {
+        const r = await bridge.request("CreateInput", {
+          sceneName, inputName, inputKind: "browser_source", sceneItemEnabled: true,
+          inputSettings: { is_local_file: false, url: obsUrl(main, name), width: w, height: h },
+        });
+        if (tr) {
+          await bridge.request("SetSceneItemTransform", { sceneName, sceneItemId: r.sceneItemId,
+            sceneItemTransform: { positionX: x, positionY: tr.positionY, scaleX: tr.scaleX, scaleY: tr.scaleY } });
+          x += tr.width + 20;
+        }
+        reply("windowObsAdded", { source: inputName, scene: sceneName });
+      } catch (e) {
+        reply("windowObsFailed", { name, error: e.message });
+      }
+    }
+  }
   let panelTimer = 0;
 
   function schedulePanelState() {
@@ -1922,7 +1989,8 @@
     }));
   }
 
-  function applySnapshot(s) {
+  function applySnapshot(s, reply) {
+    const winsBefore = Object.keys(state.windows || {});
     if (!s || typeof s !== "object") return false;
     if (s.views && typeof s.views === "object") state.views = Object.fromEntries(VIEW_ORDER.map((v) => [v, !!s.views[v]]));
     if (s.groupBy === "user" || s.groupBy === "challenge") state.groupBy = s.groupBy;
@@ -1971,6 +2039,10 @@
       const pw = typeof s.pomoWin === "string" ? s.pomoWin : Object.keys(s.windows).find((n) => out[n] && s.windows[n].pomo) || "";
       state.pomoWin = out[pw] ? pw : "";
     }
+    if (reply) {
+      const after = Object.keys(state.windows || {});
+      obsSyncWindows(after.filter((n) => !winsBefore.includes(n)), winsBefore.filter((n) => !after.includes(n)), reply);
+    }
     if ("pomoStyle" in s) state.pomoStyle = pomoView.STYLES.includes(s.pomoStyle) ? s.pomoStyle : null;
     if (state.views.pomo) placePomoView("", false);
     else {
@@ -1999,7 +2071,7 @@
     }
     if (!key) return reply("presetNotFound", { name });
     if (sub === "load") {
-      applySnapshot(state.presets[key].settings);
+      applySnapshot(state.presets[key].settings, reply);
       changed();
       return reply("presetLoaded", { name: key });
     }
@@ -2089,6 +2161,8 @@
     const toks = arg.split(/\s+/).filter(Boolean);
     const name = String(toks[0] || "").toLowerCase();
     const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
+    // The main window (overlay.html without ?window=) is always there: only its line of the pomodoro moves.
+    if (isMainWord(name) && ["views", "title", "remove"].includes(action)) return reply("windowMainFixed");
     switch (action) {
       case "list": {
         const names = Object.keys(W);
@@ -2115,7 +2189,10 @@
           if (diff && tok[0] === "-") set.delete(v);
           else set.add(v);
         }
-        if (!w) w = W[name] = { views: [], layout: normLayout({}), title: false };
+        if (!w) {
+          w = W[name] = { views: [], layout: normLayout({}), title: false };
+          obsSyncWindows([name], [], reply);
+        }
         w.views = VIEW_ORDER.filter((v) => set.has(v));
         if (set.has("pomo")) placePomoView(name);
         changed();
@@ -2139,18 +2216,31 @@
         if (opt === "on" || opt === "off") changed();
         return reply("windowPomo", { name: main ? P(lang).args.mainWin[0] : name, state: onOff(state.pomoWin === where) });
       }
+      // Adds the window's OBS source again (if it was deleted in OBS), or every window's without a name.
+      case "obs": {
+        const names = toks.length ? [name] : Object.keys(W);
+        if (toks.length && !W[name]) return reply("windowNotFound", { name: toks[0] });
+        if (!bridge || !bridge.isReady()) return reply("windowObsOff");
+        obsSyncWindows(names, [], reply);
+        return;
+      }
       case "remove": {
         if (!W[name]) return reply("windowNotFound", { name: toks[0] || "?" });
         delete W[name];
         if (state.pomoWin === name) state.pomoWin = "";
         changed();
+        obsSyncWindows([], [name], reply);
         return reply("windowRemoved", { name });
       }
-      case "reset":
+      case "reset": {
+        const before = Object.keys(W);
         state.windows = cfgWindows();
         state.pomoWin = cfgPomoWin();
         changed();
+        const after = Object.keys(state.windows);
+        obsSyncWindows(after.filter((n) => !before.includes(n)), before.filter((n) => !after.includes(n)), reply);
         return reply("windowsReset");
+      }
     }
   }
 

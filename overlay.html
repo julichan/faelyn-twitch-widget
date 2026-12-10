@@ -167,22 +167,25 @@
   .pb-edge { fill: none; stroke: var(--pc); stroke-width: 2.5; }
   .pomoview[data-style="bar"] .pr-time { font-size: 30px; }
   .pomoview[data-style="hourglass"] .pr-time, .pomoview[data-style="tomato"] .pr-time { font-size: 34px; }
-  .pomoview.paused .pa-moon, .pomoview.paused .px-segs, .pomoview.paused .pn-plant, .pomoview.paused .pw-ink,
+  .pomoview.paused .pa-trail, .pomoview.paused .pa-sat, .pomoview.paused .px-segs, .pomoview.paused .pn-plant, .pomoview.paused .pw-ink,
   .pomoview.paused .pr2-line.now { animation: pr-blink 1.4s ease-in-out infinite; }
   /* Astral: the moon wanes with the time left; stars twinkle, a satellite orbits, a shooting star now and then. */
-  .pa-stars circle { fill: #fff; animation: pa-twinkle 3s ease-in-out infinite; }
-  @keyframes pa-twinkle { 50% { opacity: .25; } }
+  .pa-stars circle { fill: #fff; opacity: .8; animation: pa-twinkle 3s ease-in-out infinite; }
+  .pa-stars circle.bright { opacity: 1; filter: drop-shadow(0 0 2px #fff); }
+  .pa-stars circle.blue { fill: #b8d4ff; }
+  .pa-stars circle.warm { fill: #ffe2b0; }
+  @keyframes pa-twinkle { 50% { opacity: .2; } }
   .pa-shoot { stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 12 60; stroke-dashoffset: 12; opacity: 0;
     animation: pa-shoot 9s ease-in 2s infinite; }
   @keyframes pa-shoot { 0% { stroke-dashoffset: 12; opacity: 0; } 2% { opacity: .9; } 8% { stroke-dashoffset: -50; opacity: 0; } 100% { opacity: 0; } }
   .pa-orbit { fill: none; stroke: color-mix(in srgb, var(--pc) 35%, transparent); stroke-width: 1; stroke-dasharray: 2 4; }
-  .pa-sat { transform-box: view-box; transform-origin: 100px 100px; transition: transform .25s linear, opacity .3s; }
-  .pa-sat circle { fill: var(--pc); filter: drop-shadow(0 0 4px var(--pc)); }
-  .pa-glow { fill: none; stroke: color-mix(in srgb, #fdf3c8 30%, transparent); stroke-width: 6; filter: blur(3px); }
-  .pa-moon { fill: #f6ecc4; }
-  .pa-crater { fill: #ddd0a0; opacity: .7; }
-  .pa-shadow { fill: #0c0a22; opacity: .94; transition: transform .25s linear; }
-  .pomoview.jump .pa-shadow { transition: transform .8s ease-out; }
+  .pa-trail { fill: none; stroke: var(--pc); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset .25s linear;
+    filter: drop-shadow(0 0 5px var(--pc)); }
+  .pomoview.jump .pa-trail { transition: stroke-dashoffset .8s ease-out; }
+  .pa-sat { transform-box: view-box; transform-origin: 100px 100px; transition: transform .25s linear; }
+  .pomoview.jump .pa-sat { transition: transform .8s ease-out; }
+  .pa-planet { fill: var(--pc); stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--pc)); }
+  .pa-ring { fill: none; stroke: #fff; stroke-width: 1.4; opacity: .8; }
   /* Tech: segments light up with progress, rings spin, a scan line sweeps the hexagon. */
   .pomoview[data-style="tech"] .pr text { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .px-disc { fill: color-mix(in srgb, var(--pc) 8%, transparent); stroke: color-mix(in srgb, var(--pc) 30%, transparent); stroke-width: 1; }

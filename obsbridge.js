@@ -155,10 +155,30 @@ window.FaelynObsBridge = (opts) => {
     return null;
   }
 
+  // Every browser source showing overlay.html: { name, win ("" = the main overlay, else the window's name),
+  // settings, width, height }.
+  async function overlaySources() {
+    const list = (await request("GetInputList", { inputKind: "browser_source" })).inputs || [];
+    const out = [];
+    for (const inp of list) {
+      try {
+        const r = await request("GetInputSettings", { inputName: inp.inputName });
+        const st = r.inputSettings || {};
+        const where = String(st.local_file || "") + " " + String(st.url || "");
+        if (!/overlay\.html/i.test(where)) continue;
+        const m = /overlay\.html\S*[?&]window=([a-z0-9_-]+)/i.exec(where);
+        const win = m && m[1].toLowerCase() !== "main" ? m[1].toLowerCase() : "";
+        const size = await sourceSize(inp.inputName, r.inputKind || "browser_source", st);
+        out.push({ name: inp.inputName, win, settings: st, width: size.width, height: size.height });
+      } catch (e) { /* not readable, skip */ }
+    }
+    return out;
+  }
+
   function setSourceSize(name, width, height) {
     return request("SetInputSettings", { inputName: name, inputSettings: { width, height }, overlay: true });
   }
 
   connect();
-  return { send, request, findOverlaySource, setSourceSize, isReady: () => ready, _sha256: sha256, _authString: authString };
+  return { send, request, findOverlaySource, overlaySources, setSourceSize, isReady: () => ready, _sha256: sha256, _authString: authString };
 };

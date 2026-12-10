@@ -11,8 +11,11 @@
   header { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
   header h1 { font-size: 17px; margin: 0; margin-right: auto; }
   header label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
-  main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
-  #stage { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  body { padding-bottom: 130px; }
+  main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
+  #play { flex: 1 1 auto; min-width: 0; display: flex; gap: 16px; align-items: flex-start; }
+  #play.wide { flex-direction: column; align-items: stretch; }
+  #stage { flex: none; display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
   #frameBox { resize: both; overflow: hidden; width: 380px; height: 560px; min-width: 160px; min-height: 80px; max-width: 95vw;
     outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 10px; }
   #frameBox iframe, .winBox iframe { border: 0; width: 100%; height: 100%; display: block; background: transparent; }
@@ -22,15 +25,54 @@
   .winWrap { display: flex; flex-direction: column; gap: 4px; }
   #sizeRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
   #sizeRow input { width: 72px; }
-  /* Left: the overlay (and its extra windows) with the panels under it, as wide as the overlay;
-     right: the commands, kept in view while the left side scrolls (wide screens). */
-  #left { flex: 0 0 auto; min-width: min(440px, 100%); max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
-  #side { display: flex; flex-direction: column; gap: 12px; }
-  #side > .card { contain: inline-size; }
-  #right { flex: 1 1 380px; min-width: 300px; }
-  @media (min-width: 900px) {
-    #right { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  #chatCard { flex: 1 1 280px; min-width: 260px; display: flex; flex-direction: column; }
+  #play.tall #log { height: max(280px, calc(var(--frame-h, 560px) - 40px)); }
+  #menu { flex: 0 0 400px; max-width: 100%; position: sticky; top: 16px; max-height: calc(100vh - 150px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px; }
+  #tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  #tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #inboxCount:not(:empty) { background: #e5484d; color: #fff; border-radius: 8px; padding: 0 5px; font-size: 11px; }
+  .tab:not(.on) { display: none; }
+  .card h2 small { text-transform: none; letter-spacing: 0; }
+  @media (max-width: 1000px) {
+    main { flex-direction: column; align-items: stretch; }
+    #menu { position: static; max-height: none; flex-basis: auto; }
   }
+  /* Command bar */
+  #cmdbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(22, 20, 32, .97); border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(6px); }
+  #cmdguide { position: relative; max-width: 1100px; margin: 0 auto; padding: 8px 16px 10px; }
+  .cg-guide { position: absolute; left: 16px; right: 16px; bottom: 100%; margin-bottom: 8px; max-height: 55vh; overflow-y: auto; display: none;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 -8px 28px rgba(0, 0, 0, .5); }
+  #cmdguide.open .cg-guide { display: block; }
+  .cg-users { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; font-size: 12px; }
+  .cg-users button { font-size: 12px; padding: 2px 7px; }
+  .cg-users button.on { outline: 2px solid var(--accent); }
+  .cg-label, .cg-keys { color: var(--muted); font-size: 12px; }
+  .cg-label { margin-right: 4px; }
+  .cg-row { display: flex; gap: 6px; }
+  .cg-input { flex: 1; font: 14px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 7px 10px; }
+  .cg-keys { margin-top: 4px; }
+  .cg-title { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 4px; }
+  .cg-title:first-child { margin-top: 0; }
+  .cg-list { display: flex; flex-direction: column; gap: 2px; }
+  .cg-item { padding: 5px 8px; border-radius: 6px; }
+  .cg-item.pick { cursor: pointer; }
+  .cg-item.pick:hover, .cg-item.sel { background: #2a263a; }
+  .cg-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+  .cg-main { color: #d9ccff; font-weight: 600; }
+  .cg-hint { color: #ffd166; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .cg-short { color: var(--muted); font-size: 11px; }
+  .cg-who { margin-left: auto; font-size: 10px; padding: 0 6px; border-radius: 8px; white-space: nowrap; }
+  .who-all { background: #1f4d33; color: #9fe8b9; } .who-mod { background: #1d3f5c; color: #a8d4ff; } .who-admin { background: #5c1d3f; color: #ffb3d4; }
+  .cg-desc { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .cg-note { color: var(--muted); font-size: 11px; font-style: italic; margin: 4px 8px; }
+  .cg-warn { color: #ffb3b3; font-size: 12px; margin: 6px 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .cg-warn button { font-size: 12px; padding: 2px 8px; }
+  .cg-ex { display: flex; flex-direction: column; gap: 4px; }
+  .cg-exb { text-align: left; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+  .cg-exb code { color: #d9ccff; overflow-wrap: anywhere; }
+  .cg-exb small { color: var(--muted); font-size: 11px; }
   .card { background: var(--card); border-radius: 10px; padding: 10px 12px; }
   .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
   #log { height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
@@ -39,22 +81,9 @@
   #log .bot .who { color: var(--accent); }
   #log .sys { color: var(--muted); font-style: italic; }
   #log .note { color: var(--muted); }
-  .users { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .users button.on { outline: 2px solid var(--accent); }
-  .send { display: flex; gap: 6px; }
-  .send input { flex: 1; }
   input, select, button { font: inherit; color: var(--text); background: #2a263a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
   button { cursor: pointer; }
   button:hover { border-color: var(--accent); }
-  .quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-  .quick h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .quick button { text-align: left; font-size: 12px; }
-  .quick button small { display: block; color: var(--muted); font-size: 11px; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; background: #2a263a; border: 1px solid var(--line);
-    border-radius: 6px; padding: 5px 6px; font-size: 12px; }
-  .pair .label { grid-column: 1 / -1; }
-  .pair small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: -3px; }
-  .pair button { font-size: 12px; padding: 2px 6px; text-align: center; background: #1c1a26; }
   .badge { font-size: 10px; padding: 0 4px; border-radius: 3px; margin-right: 4px; vertical-align: 1px; color: #fff; }
   .b-broadcaster { background: #e91916; } .b-moderator { background: #00ad03; } .b-vip { background: #e005b9; }
   .b-subscriber { background: #8205b4; }
@@ -71,58 +100,50 @@
     <button id="reset">Reset everything</button>
   </header>
   <main>
-    <div id="left">
-    <div id="stage">
-      <div id="sizeRow">
-        <span>Card</span><input type="number" id="cardW" min="160" max="1920" title="Width"> × <input type="number" id="cardH" min="80" max="1080" title="Height"> px
-        <select id="preset"><option value="">Presets…</option><option value="380x600">Tall · 380 × 600</option><option value="420x900">Tall XL · 420 × 900</option>
-          <option value="900x300">Wide strip · 900 × 300</option><option value="300x420">Small · 300 × 420</option></select>
+    <!-- The overlay with the chat log beside it (tall card) or under it (wide card). -->
+    <div id="play" class="tall">
+      <div id="stage">
+        <div id="sizeRow">
+          <span>Card</span><input type="number" id="cardW" min="160" max="1920" title="Width"> × <input type="number" id="cardH" min="80" max="1080" title="Height"> px
+          <select id="preset"><option value="">Presets…</option><option value="380x600">Tall · 380 × 600</option><option value="420x900">Tall XL · 420 × 900</option>
+            <option value="900x300">Wide strip · 900 × 300</option><option value="300x420">Small · 300 × 420</option></select>
+        </div>
+        <div id="frameBox"><iframe id="overlay"></iframe></div>
+        <span class="hint">Drag the bottom-right corner to resize, like changing the OBS source's Width × Height.</span>
+        <div id="windowsBox"></div>
       </div>
-      <div id="frameBox"><iframe id="overlay"></iframe></div>
-      <span class="hint">Drag the bottom-right corner to resize, like changing the OBS source's Width × Height.</span>
-      <div id="windowsBox"></div>
-    </div>
-    <div id="side">
-      <div class="card">
+      <div class="card" id="chatCard">
         <h2>Chat</h2>
-        <div class="users" id="users"></div>
         <div id="log"></div>
-        <div class="send"><input type="text" id="msg" placeholder="Type a message or a command, e.g. !f-help"><button id="go">Send</button></div>
         <p class="hint">Nothing is sent to Twitch and your real list isn't touched. The state is kept while this tab is open.
           Pomodoro durations can be as short as 0.1 min here to watch phases switch.</p>
       </div>
-      <div class="card">
-        <h2>Inbox <small style="text-transform:none;letter-spacing:0">(streamer only, in the control panel)</small> <span id="inboxCount"></span></h2>
-        <div id="inboxBox"></div>
-      </div>
-      <div class="card">
-        <h2>Chat history</h2>
-        <div id="historyBox"></div>
-      </div>
-      <div class="card">
-        <h2>Notes <small style="text-transform:none;letter-spacing:0">(as in the control panel)</small></h2>
-        <div id="notesBox"></div>
-      </div>
-      <div class="card">
-        <h2>Presets</h2>
-        <div id="presetBox"></div>
-      </div>
-      <div class="card">
-        <h2>Layout <small style="text-transform:none;letter-spacing:0">(drag, as in the control panel)</small></h2>
-        <div id="layoutBox"></div>
-      </div>
     </div>
-    </div>
-    <div id="right">
-      <div class="card">
-        <h2>Try a command</h2>
-        <div class="quick" id="quick"></div>
-      </div>
-    </div>
+    <!-- Control panel sections, one at a time. -->
+    <aside id="menu">
+      <nav id="tabs">
+        <button data-tab="inbox">Inbox <span id="inboxCount"></span></button>
+        <button data-tab="history">Chat history</button>
+        <button data-tab="notes">Notes</button>
+        <button data-tab="presets">Presets</button>
+        <button data-tab="layout">Layout</button>
+      </nav>
+      <div class="card tab" data-tab="inbox"><h2>Inbox <small>(streamer only, in the control panel)</small></h2><div id="inboxBox"></div></div>
+      <div class="card tab" data-tab="history"><h2>Chat history</h2><div id="historyBox"></div></div>
+      <div class="card tab" data-tab="notes"><h2>Notes <small>(as in the control panel)</small></h2><div id="notesBox"></div></div>
+      <div class="card tab" data-tab="presets"><h2>Presets</h2><div id="presetBox"></div></div>
+      <div class="card tab" data-tab="layout"><h2>Layout <small>(drag, as in the control panel)</small></h2><div id="layoutBox"></div></div>
+    </aside>
   </main>
+  <!-- Command bar, over the page: guidance opens above it while typing. -->
+  <div id="cmdbar"><div id="cmdguide"></div></div>
   <script src="connection.js"></script>
   <script src="features.js"></script>
   <script src="appearance.js"></script>
+  <script src="lang.js"></script>
+  <script src="commands.js"></script>
+  <script src="commandexamples.js"></script>
+  <script src="commandguide.js"></script>
   <script src="layouteditor.js"></script>
   <script src="inboxui.js"></script>
   <script src="presetui.js"></script>

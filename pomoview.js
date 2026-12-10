@@ -5,7 +5,7 @@
 //   tomato    — a tomato emptying like a liquid (wavy surface), leaves swaying while it runs
 //   hourglass — sand running from the top bulb to the bottom; the glass flips at each new phase
 //   bar       — a wide gauge draining, with stripes moving inside
-//   astral    — a night sky: the moon wanes with the time left, a satellite orbits, stars twinkle
+//   astral    — a night sky: a glowing orbit trail shrinks with the time left, a ringed planet at its end
 //   tech      — a HUD: segments light up with progress, rings spin, a scan line sweeps, a percentage
 //   nature    — a plant grows in its pot: stem, leaves one by one, a flower blooming at the end
 //   writing   — a sheet fills with handwritten lines, a quill writing along; a new page each phase
@@ -17,13 +17,27 @@ window.FaelynWidgetPomoView = (api) => {
   const STYLES = ["ring", "tomato", "hourglass", "bar", "astral", "tech", "nature", "writing", "reading"];
   // Styles that animate a fresh start at each new phase (flip / new page).
   const FLIP = new Set(["hourglass", "writing"]);
-  // What a finished session looks like: 1 = full (ring, full moon), else the end of the phase.
+  // What a finished session looks like: 1 = full (ring, full orbit), else the end of the phase.
   const DONE_FULL = new Set(["ring", "astral"]);
   const clamp = (x) => Math.min(1, Math.max(0, x));
-  // Fixed star field (x, y, r) for the astral style.
-  const STARS = [[46, 52, 1.2], [70, 30, 0.9], [132, 26, 1.4], [158, 58, 1], [172, 96, 1.3], [30, 98, 1], [38, 140, 1.4],
-    [60, 168, 0.9], [150, 162, 1.2], [170, 132, 0.8], [118, 18, 0.8], [88, 176, 1.1], [24, 120, 0.7], [176, 74, 0.9],
-    [140, 40, 0.7], [56, 76, 0.7], [148, 182, 0.8], [104, 186, 0.6]];
+  // Star field for the astral style: always the same (fixed seed), spread over the sky disc.
+  // Each star: x, y, radius, kind ("" | "bright" | "blue" | "warm"), twinkle duration and delay.
+  const STARS = (() => {
+    let seed = 20261209;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const out = [];
+    while (out.length < 70) {
+      const a = rnd() * 2 * Math.PI;
+      const d = Math.sqrt(rnd()) * 92;
+      const x = 100 + d * Math.cos(a);
+      const y = 100 + d * Math.sin(a);
+      const k = rnd();
+      const kind = k < 0.1 ? "bright" : k < 0.18 ? "blue" : k < 0.24 ? "warm" : "";
+      const r = kind === "bright" ? 1.3 + rnd() * 0.6 : 0.4 + rnd() * 0.8;
+      out.push([x, y, r, kind, 2 + rnd() * 4, rnd() * 5]);
+    }
+    return out;
+  })();
   let nodes = null;
   let last = "";
   let uid = 0;
@@ -146,24 +160,26 @@ window.FaelynWidgetPomoView = (api) => {
     svg("stop", { offset: "100%", "stop-color": "#07051a" }, sky);
     svg("circle", { class: "pa-sky", cx: 100, cy: 100, r: 96, fill: `url(#pv-sky-${id})` }, s);
     const stars = svg("g", { class: "pa-stars" }, s);
-    STARS.forEach(([x, y, r], i) => { svg("circle", { cx: x, cy: y, r }, stars).style.animationDelay = `${fx((i * 0.37) % 3)}s`; });
+    for (const [x, y, r, kind, dur, delay] of STARS) {
+      const c = svg("circle", { cx: fx(x), cy: fx(y), r: fx(r), class: kind }, stars);
+      c.style.animationDuration = `${fx(dur)}s`;
+      c.style.animationDelay = `-${fx(delay)}s`;
+    }
     svg("path", { class: "pa-shoot", d: "M34 46 L74 62" }, s);
-    svg("circle", { class: "pa-orbit", cx: 100, cy: 100, r: 84 }, s);
+    // The time left is a glowing trail along the orbit, shrinking like the ring style; a small ringed
+    // planet travels at its end.
+    const R = 84;
+    const C = 2 * Math.PI * R;
+    svg("circle", { class: "pa-orbit", cx: 100, cy: 100, r: R }, s);
+    const trail = svg("circle", { class: "pa-trail", cx: 100, cy: 100, r: R, "stroke-dasharray": fx(C), transform: "rotate(-90 100 100)" }, s);
     const sat = svg("g", { class: "pa-sat" }, s);
-    svg("circle", { cx: 100, cy: 16, r: 5 }, sat);
-    svg("circle", { class: "pa-glow", cx: 100, cy: 100, r: 64 }, s);
-    svg("circle", { cx: 100, cy: 100, r: 56 }, svg("clipPath", { id: `pv-moon-${id}` }, defs));
-    const moon = svg("g", { "clip-path": `url(#pv-moon-${id})` }, s);
-    svg("circle", { class: "pa-moon", cx: 100, cy: 100, r: 56 }, moon);
-    for (const [x, y, r] of [[78, 82, 9], [120, 122, 7], [114, 76, 5], [84, 126, 4], [134, 96, 3]]) svg("circle", { class: "pa-crater", cx: x, cy: y, r }, moon);
-    const shadow = svg("circle", { class: "pa-shadow", cx: 100, cy: 100, r: 60 }, moon);
+    svg("ellipse", { class: "pa-ring", cx: 100, cy: 100 - R, rx: 11, ry: 3.5, transform: `rotate(-20 100 ${100 - R})` }, sat);
+    svg("circle", { class: "pa-planet", cx: 100, cy: 100 - R, r: 6 }, sat);
     return {
       text: { phase: 80, time: 112, dots: { x: 100, y: 142 } },
       move(st) {
-        // The shadow slides off to the right as the moon fills: full moon = whole phase left.
-        shadow.style.transform = `translateX(${fx(122 * st.frac)}px)`;
-        sat.style.transform = `rotate(${fx((1 - st.frac) * 360)}deg)`;
-        sat.style.opacity = st.kind === "focus" || st.kind === "break" ? "" : "0";
+        trail.setAttribute("stroke-dashoffset", fx(C * (1 - st.frac)));
+        sat.style.transform = `rotate(${fx(-(1 - st.frac) * 360)}deg)`;
       },
     };
   }
