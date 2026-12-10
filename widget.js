@@ -56,10 +56,13 @@
   state.inbox ||= [];
   state.seenUsers ||= [];
   state.presets ||= {};
+  // OBS scene name → preset name, loaded when that scene goes live (!f-presets-scene, or the panel).
+  if (!state.scenePresets || typeof state.scenePresets !== "object") state.scenePresets = {};
   const liveSig = JSON.stringify([cfg.whoCanUse, (cfg.fun || {}).whoCanUse, (cfg.fun || {}).displaySeconds, (cfg.fun || {}).soundMinUsers,
-    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed, (cfg.requests || {}).maxPerUser, cfg.viewLabels || null]);
+    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed, (cfg.requests || {}).maxPerUser, cfg.viewLabels || null, (cfg.fun || {}).smileyBinds || null, (cfg.fun || {}).cooldownSeconds ?? null,
+    cfg.viewHoldSeconds ?? null, cfg.viewSwitchDelaySeconds ?? null, (cfg.scroll || {}).pauseSeconds ?? null, cfg.languageSwitchSeconds ?? null]);
   if (state.liveSig !== liveSig) {
-    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed", "reqMaxPerUser", "viewLabels"]) delete state[k];
+    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed", "reqMaxPerUser", "viewLabels", "smileyBinds", "soundCooldown", "timing"]) delete state[k];
     state.liveSig = liveSig;
   }
   const WHO = ["everyone", "subs", "vips", "mods"];
@@ -592,6 +595,24 @@
       const op = typeof state.bgOpacity === "number" ? state.bgOpacity : (cfg.colors || {}).backgroundOpacity ?? 1;
       return reply("bgState", { color: state.bgColor || (cfg.colors || {}).background || "#100e17", n: Math.round(op * 100) + "%" });
     }
+    // !f-settings-timing [hold <s>] [switch <s>] [pause <s>] [languages <s>] | reset
+    if (cmd === "timing") {
+      if (!role.admin) return;
+      const toks = arg.split(/\s+/).filter(Boolean);
+      const KEYS = { holdArg: "hold", switchArg: "switch", pause: "pause", langArg: "lang" };
+      if (normArg(toks[0] || "") === "reset") { state.timing = null; changed(); }
+      else {
+        const next = { ...(state.timing || {}) };
+        let any = false;
+        for (let i = 0; i < toks.length - 1; i++) {
+          const k = KEYS[normArg(toks[i])];
+          const n = Number(String(toks[i + 1]).replace(",", "."));
+          if (k && Number.isFinite(n)) { next[k] = Math.min(TIMING[k].max, Math.max(TIMING[k].min, n)); any = true; i++; }
+        }
+        if (any) { state.timing = next; changed(); }
+      }
+      return reply("timingState", { hold: timing("hold"), switch: timing("switch"), pause: timing("pause"), lang: timing("lang") });
+    }
     if (cmd === "scroll") {
       if (!role.admin) return;
       const n = parseInt(arg, 10);
@@ -624,6 +645,24 @@
       changed();
       return reply("mentionState", { state: P(lang).args[mentionsOn() ? "on" : "off"][0] });
     }
+    // !f-reactions-config bind [laugh|applause|boo <smileys…> | remove <smileys…> | clear]
+    if (cmd === "smileybind") {
+      if (!role.mod) return;
+      const toks = arg.split(/\s+/).filter(Boolean);
+      const sub = normArg(toks[0] || "");
+      const items = toks.slice(1).map((x) => x.slice(0, 25));
+      const target = { laughArg: "laugh", applauseArg: "applause", booArg: "boo" }[sub];
+      const binds = smileyBinds();
+      const drop = (list) => list.filter((x) => !items.some((i) => bindKey(i) === bindKey(x)));
+      if (target && items.length) {
+        for (const n of REACT_NAMES) binds[n] = drop(binds[n]);
+        binds[target] = [...binds[target], ...items].slice(0, 30);
+      } else if (sub === "remove" && items.length) for (const n of REACT_NAMES) binds[n] = drop(binds[n]);
+      else if (sub === "clear") for (const n of REACT_NAMES) binds[n] = [];
+      else if (sub === "reset") { state.smileyBinds = null; changed(); return reply("smileyBindsShow", { list: bindsText(lang) }); }
+      if ((target && items.length) || sub === "remove" || sub === "clear") { state.smileyBinds = binds; changed(); }
+      return reply("smileyBindsShow", { list: bindsText(lang) });
+    }
     if (cmd === "smileys") {
       if (!role.mod) return;
       const toks = arg.split(/\s+/).filter(Boolean);
@@ -649,6 +688,11 @@
       if (cmd === "reactions" && v === "duration") {
         if (num > 0) { state.reactSeconds = Math.min(30, Math.max(1, num)); changed(); }
         return reply("reactDuration", { n: state.reactSeconds ?? fun.displaySeconds ?? 5 });
+      }
+      if (cmd === "sounds" && v === "cooldownArg") {
+        const given = (arg.split(/\s+/)[1] || "") !== "";
+        if (given && Number.isFinite(num) && num >= 0) { state.soundCooldown = Math.min(600, Math.round(num)); changed(); }
+        return reply("soundCooldownState", { n: soundCooldown() });
       }
       if (cmd === "sounds" && v === "threshold") {
         if (num > 0) { state.soundMinUsers = Math.min(50, Math.max(1, Math.round(num))); changed(); }
@@ -811,6 +855,8 @@
   const fun = cfg.fun || {};
   const FUN_SOUNDS = { boo: "boo", laugh: "laugh", applause: "applause" };
   let funUntil = 0;
+  // Minimum time between two reaction sounds (live: !f-reactions-config sounds cooldown 10, or the panel).
+  const soundCooldown = () => Math.max(0, Number(state.soundCooldown ?? fun.cooldownSeconds ?? 10));
   const funOn = () => fun.enabled !== false && state.funOn !== false;
 
   function funAllowed(role, login) {
@@ -883,11 +929,44 @@
     return first;
   }
 
+  // Smileys bound to a reaction (emoji, Twitch emote names or text like xD): they count as its command,
+  // sound included. From the panel / !f-reactions-config bind, else fun.smileyBinds, else three Twitch emotes.
+  const REACT_NAMES = ["laugh", "applause", "boo"];
+  const DEFAULT_BINDS = { laugh: ["LUL"], applause: ["SeemsGood"], boo: ["DansGame"] };
+  function smileyBinds() {
+    const src = state.smileyBinds && typeof state.smileyBinds === "object" ? state.smileyBinds
+      : fun.smileyBinds && typeof fun.smileyBinds === "object" ? fun.smileyBinds : DEFAULT_BINDS;
+    return Object.fromEntries(REACT_NAMES.map((n) => [n, (Array.isArray(src[n]) ? src[n] : []).map((x) => String(x).trim()).filter(Boolean)]));
+  }
+  const bindKey = (x) => String(x).replace(/\uFE0F/g, "").toLowerCase();
+  function boundReaction(msg, text) {
+    const seen = new Set();
+    for (const w of text.split(/\s+/)) {
+      if (!w) continue;
+      seen.add(bindKey(w));
+      seen.add(bindKey(w.replace(/^[.,;:!?¡¿"'()]+|[.,;:!?¡¿"'()]+$/g, "")));
+      for (const g of graphemes(w)) if (/\p{Extended_Pictographic}/u.test(g)) seen.add(bindKey(g));
+    }
+    for (const f of Array.isArray(msg.fragments) ? msg.fragments : []) if (f.type === "emote" && f.text) seen.add(bindKey(f.text));
+    const binds = smileyBinds();
+    for (const n of REACT_NAMES) if (binds[n].some((s) => seen.has(bindKey(s)))) return n;
+    return null;
+  }
+
+  function bindsText(lang) {
+    const b = smileyBinds();
+    const parts = REACT_NAMES.filter((n) => b[n].length).map((n) => `${b[n].join(" ")} → ${REACT_EMOJI[n]} ${P(lang).ui["react_" + n] || n}`);
+    return parts.length ? parts.join(" · ") : P(lang).ui.rightsNone || "-";
+  }
+
   function smileyInput(msg, text) {
-    const mode = smileyMode();
-    if (mode === "off" || !funOn() || msg.panel || !text || text.startsWith("!")) return;
+    if (!funOn() || msg.panel || !text || text.startsWith("!")) return;
     if (sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
     if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
+    const bound = boundReaction(msg, text);
+    if (bound) return playFun(bound, roleOf(msg), msg);
+    const mode = smileyMode();
+    if (mode === "off") return;
     if (!funAllowed(roleOf(msg), msg.login)) return;
     const s = findSmiley(msg, text, mode);
     if (s) queueReaction("smiley:" + s.key, s.display, msg);
@@ -992,7 +1071,7 @@
     const src = String((fun.sounds || {})[name] || "").trim();
     if (now < funUntil || !src || !funSound() || typeof Audio === "undefined") return;
     entry.soundDone = true;
-    funUntil = now + Math.max(0, Number(fun.cooldownSeconds ?? 10)) * 1000;
+    funUntil = now + soundCooldown() * 1000;
     const a = new Audio(src);
     a.volume = Math.min(1, Math.max(0, Number(fun.volume ?? 0.8)));
     const pr = a.play();
@@ -1589,6 +1668,20 @@
     el.hidden = !msgs.length;
   }
 
+  // Queue timings: how long a short view stays, the wait before the next view, the scroll pauses, the
+  // language switching. Live (!f-settings-timing, or the panel) over config.appearance.js.
+  const TIMING = {
+    hold: { min: 1, max: 120, cfg: () => cfg.viewHoldSeconds, dflt: 8 },
+    switch: { min: 0, max: 60, cfg: () => cfg.viewSwitchDelaySeconds, dflt: 1 },
+    pause: { min: 0, max: 60, cfg: () => (cfg.scroll || {}).pauseSeconds, dflt: 3 },
+    lang: { min: 1, max: 120, cfg: () => cfg.languageSwitchSeconds, dflt: 3 },
+  };
+  function timing(k) {
+    const d = TIMING[k];
+    const live = (state.timing || {})[k];
+    const v = typeof live === "number" ? live : Number(d.cfg() ?? d.dflt);
+    return Math.min(d.max, Math.max(d.min, Number.isFinite(v) ? v : d.dflt));
+  }
   const customTitle = () => String(state.title ?? cfg.title ?? "").trim();
 
   let channelName = "";
@@ -1694,9 +1787,9 @@
 
   // Follows the clock, so the main overlay and its extra windows switch language together.
   function startLanguageRotation() {
-    const ms = Math.max(1, Number(cfg.languageSwitchSeconds) || 3) * 1000;
     const panel = document.getElementById("panel");
     const tick = () => {
+      const ms = timing("lang") * 1000;
       setTimeout(tick, ms - (Date.now() % ms));
       if (state.langs.length < 2) {
         if (shown !== 0) { shown = 0; renderLabels(); renderStatus(); }
@@ -1712,6 +1805,7 @@
         panel.classList.remove("switching");
       }, 250);
     };
+    const ms = timing("lang") * 1000;
     setTimeout(tick, ms - (Date.now() % ms));
   }
 
@@ -1819,11 +1913,20 @@
       funOn: funOn(),
       funSound: funSound(),
       smileys: smileyMode(),
+      smileyBinds: smileyBinds(),
+      access: { widget: state.whoCanUse || cfg.whoCanUse || "everyone", reactions: state.funWho || fun.whoCanUse || "everyone" },
+      reqMax: Math.round(state.reqMaxPerUser || clampNum(reqCfg.maxPerUser, 1, 20, 1)),
+      scrollSpeed: Math.max(1, Number(state.scrollSpeed || (cfg.scroll || {}).speed) || 25),
+      timing: { hold: timing("hold"), switch: timing("switch"), pause: timing("pause"), lang: timing("lang") },
+      soundMinUsers: Math.max(1, Math.round(Number(state.soundMinUsers ?? fun.soundMinUsers ?? 3))),
+      soundCooldown: soundCooldown(),
+      reactSeconds: Number(state.reactSeconds ?? fun.displaySeconds ?? 5),
       mentions: mentionsOn(),
       inbox: inboxOn() ? state.inbox : [],
       inboxOn: inboxOn(),
       historyOn: historyOn(),
       presets: state.presets,
+      scenePresets: state.scenePresets,
       inboxOptions: { questions: inboxQuestions(), newChatters: ib.newChatters !== false, ping: ib.ping !== false },
       pomo: { ...state.pomo, now: Date.now() },
       tasks: {
@@ -1873,6 +1976,7 @@
       url: o.url, password: o.password,
       onReady: () => schedulePanelState(),
       onStatus: (st) => { if (st === "badPassword") setStatus("obsBadPassword", {}, 20000); },
+      onEvent: (type, d) => { if (type === "CurrentProgramSceneChanged" && d.sceneName) sceneChanged(d.sceneName); },
       onMessage: (m) => {
         if (m.kind === "hello") schedulePanelState();
         else if (m.kind === "cmd") runPanelCommand(m.cmd);
@@ -2038,7 +2142,7 @@
 
   function areaCycleDone(a) {
     if (a.views.length < 2) return false;
-    setTimeout(() => switchArea(a), Math.max(0, Number(cfg.viewSwitchDelaySeconds ?? 1)) * 1000);
+    setTimeout(() => switchArea(a), timing("switch") * 1000);
     return true;
   }
 
@@ -2064,10 +2168,12 @@
       funOn: state.funOn !== false, funSound: state.funSound !== false, smileys: state.smileys || null, mentions: state.mentions !== false,
       inboxOn: inboxOn(), historyOn: historyOn(),
       whoCanUse: state.whoCanUse || null, funWho: state.funWho || null, reactSeconds: state.reactSeconds ?? null,
+      smileyBinds: state.smileyBinds || null, soundCooldown: state.soundCooldown ?? null,
       soundMinUsers: state.soundMinUsers ?? null, smileyList: Array.isArray(state.smileyList) ? state.smileyList : null,
       inboxQuestions: typeof state.inboxQuestions === "boolean" ? state.inboxQuestions : null,
       bgColor: state.bgColor || null, bgOpacity: typeof state.bgOpacity === "number" ? state.bgOpacity : null, scrollSpeed: state.scrollSpeed || null,
       reqMaxPerUser: state.reqMaxPerUser || null,
+      timing: state.timing || null,
       notesShow: (state.notes && state.notes.current) || null,
       windows: state.windows || {},
       pomoWin: state.pomoWin || "",
@@ -2111,6 +2217,9 @@
     if ("whoCanUse" in s) state.whoCanUse = WHO.includes(s.whoCanUse) ? s.whoCanUse : null;
     if ("funWho" in s) state.funWho = WHO.includes(s.funWho) ? s.funWho : null;
     if ("reactSeconds" in s) state.reactSeconds = s.reactSeconds ? clampNum(s.reactSeconds, 1, 30, 5) : null;
+    if ("smileyBinds" in s) state.smileyBinds = s.smileyBinds && typeof s.smileyBinds === "object"
+      ? Object.fromEntries(["laugh", "applause", "boo"].map((n) => [n, (Array.isArray(s.smileyBinds[n]) ? s.smileyBinds[n] : []).map((x) => String(x).slice(0, 25)).slice(0, 30)])) : null;
+    if ("soundCooldown" in s) state.soundCooldown = typeof s.soundCooldown === "number" ? Math.min(600, Math.max(0, Math.round(s.soundCooldown))) : null;
     if ("soundMinUsers" in s) state.soundMinUsers = s.soundMinUsers ? Math.round(clampNum(s.soundMinUsers, 1, 50, 3)) : null;
     if ("smileyList" in s) state.smileyList = Array.isArray(s.smileyList) ? s.smileyList.map(String).slice(0, 100) : null;
     if ("inboxQuestions" in s) state.inboxQuestions = typeof s.inboxQuestions === "boolean" ? s.inboxQuestions : null;
@@ -2139,14 +2248,46 @@
       const pv = Object.keys(state.windows || {}).find((n) => state.windows[n].views.includes("pomo"));
       if (pv) placePomoView(pv, false);
     }
+    if ("timing" in s) state.timing = s.timing && typeof s.timing === "object"
+      ? Object.fromEntries(Object.keys(TIMING).filter((k) => typeof s.timing[k] === "number").map((k) => [k, Math.min(TIMING[k].max, Math.max(TIMING[k].min, s.timing[k]))])) : null;
     if ("reqMaxPerUser" in s) state.reqMaxPerUser = s.reqMaxPerUser ? Math.round(clampNum(s.reqMaxPerUser, 1, 20, 1)) : null;
     applyTheme();
     return true;
   }
 
+  // The preset assigned to an OBS scene loads when that scene goes live.
+  function sceneChanged(scene) {
+    const want = state.scenePresets[scene];
+    if (!want) return;
+    const key = Object.keys(state.presets).find((n) => n.toLowerCase() === String(want).toLowerCase());
+    if (!key) return;
+    applySnapshot(state.presets[key].settings, () => {});
+    changed();
+    console.info(`faelyn-widget: scene "${scene}" → preset "${key}"`);
+  }
+
+  // !f-presets-scene [<scene> = <preset>] : assign (empty preset = remove), alone = the list.
+  function scenePresetCommand(rest, reply) {
+    const list = () => Object.entries(state.scenePresets).map(([s, p]) => `${s} → ${p}`).join(" · ");
+    if (!rest) return reply(Object.keys(state.scenePresets).length ? "sceneList" : "sceneNone", { list: list() });
+    const eq = rest.indexOf("=");
+    const scene = (eq < 0 ? rest : rest.slice(0, eq)).trim().slice(0, 100);
+    if (!scene) return reply("sceneUsage");
+    if (eq < 0) return state.scenePresets[scene] ? reply("sceneSet", { scene, name: state.scenePresets[scene] }) : reply("sceneCleared", { scene });
+    const want = presetName(rest.slice(eq + 1));
+    if (!want) { delete state.scenePresets[scene]; changed(); return reply("sceneCleared", { scene }); }
+    const key = Object.keys(state.presets).find((n) => n.toLowerCase() === want.toLowerCase());
+    if (!key) return reply("presetNotFound", { name: want });
+    if (!state.scenePresets[scene] && Object.keys(state.scenePresets).length >= 50) return reply("sceneUsage");
+    state.scenePresets[scene] = key;
+    changed();
+    return reply("sceneSet", { scene, name: key });
+  }
+
   function presetCommand(arg, reply) {
     const tokens = arg.split(/\s+/).filter(Boolean);
     const sub = tokens.length ? normArg(tokens[0]) : "list";
+    if (sub === "sceneArg") return scenePresetCommand(arg.trim().slice(tokens[0].length).trim(), reply);
     const name = presetName(tokens.slice(1).join(" "));
     const names = Object.keys(state.presets);
     if (sub === "list" || !tokens.length) return reply(names.length ? "presetList" : "presetNone", { list: names.join(", ") });
@@ -2167,6 +2308,7 @@
     }
     if (sub === "remove") {
       delete state.presets[key];
+      for (const [s, p] of Object.entries(state.scenePresets)) if (p === key) delete state.scenePresets[s];
       changed();
       return reply("presetDeleted", { name: key });
     }
@@ -2381,12 +2523,12 @@
   function autoScroll() {
     const s = cfg.scroll || {};
     const speedNow = () => Math.max(1, Number(state.scrollSpeed || s.speed) || 25);
-    const pauseMs = Math.max(0, Number(s.pauseSeconds ?? 3)) * 1000;
-    const holdMs = Math.max(1, Number(cfg.viewHoldSeconds ?? 8)) * 1000;
+    const pauseMs = () => timing("pause") * 1000;
+    const holdMs = () => timing("hold") * 1000;
     if (DEMO && params.get("start") === "bottom") {
       const a = areaAt(0);
       a.viewport.scrollTop = a.viewport.scrollHeight;
-      Object.assign(a.sc, { pos: a.viewport.scrollTop || 1e6, dir: -1, toTop: false, pausedUntil: performance.now() + pauseMs });
+      Object.assign(a.sc, { pos: a.viewport.scrollTop || 1e6, dir: -1, toTop: false, pausedUntil: performance.now() + pauseMs() });
     }
     let last = performance.now();
     const step = (now) => {
@@ -2397,22 +2539,22 @@
         const sc = a.sc;
         const vp = a.viewport;
         const max = vp.scrollHeight - vp.clientHeight;
-        if (sc.toTop) Object.assign(sc, { toTop: false, pos: 0, dir: 1, pausedUntil: now + pauseMs, shownAt: now, wentDown: false, signaled: false });
+        if (sc.toTop) Object.assign(sc, { toTop: false, pos: 0, dir: 1, pausedUntil: now + pauseMs(), shownAt: now, wentDown: false, signaled: false });
         if (max <= 0) {
           sc.pos = 0;
           sc.dir = 1;
           sc.wentDown = false;
-          if (!sc.signaled && now - sc.shownAt >= holdMs) {
+          if (!sc.signaled && now - sc.shownAt >= holdMs()) {
             sc.signaled = areaCycleDone(a);
             if (!sc.signaled) sc.shownAt = now;
           }
         } else if (now >= sc.pausedUntil && !sc.signaled) {
           sc.pos += sc.dir * speedNow() * dt;
-          if (sc.pos >= max) { sc.pos = max; sc.dir = -1; sc.wentDown = true; sc.pausedUntil = now + pauseMs; }
+          if (sc.pos >= max) { sc.pos = max; sc.dir = -1; sc.wentDown = true; sc.pausedUntil = now + pauseMs(); }
           else if (sc.pos <= 0) {
             sc.pos = 0;
             sc.dir = 1;
-            sc.pausedUntil = now + pauseMs;
+            sc.pausedUntil = now + pauseMs();
             if (sc.wentDown && !sc.signaled) sc.signaled = areaCycleDone(a);
             sc.wentDown = false;
           }

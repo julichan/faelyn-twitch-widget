@@ -52,6 +52,17 @@
       winWhere: "window {name}", noWindows: "No extra window yet.", resized: "Resized",
       live: "live", offline: "offline (not counting)", playground: "Playground: this panel drives the overlay on the left", admin: "Admin", extraWinNote: "Check main window setting for control",
       features: "Features", viewTitles: "Titles", pomoEnabled: "Pomodoro timer", inboxQuestions: "Inbox questions", on: "On", off: "Off",
+      soundTrigger: "Sound trigger", soundPeople: "People needed", soundCooldown: "Pause between sounds (s)", reactShown: "Shown for (s)",
+      bindsTitle: "Smileys → reactions", bindsHint: "In chat, these count as the reaction's command (sound included). Emoji, Twitch emotes or any word like xD.",
+      bindPh: "smileys, space-separated", react_laugh: "Laugh", react_applause: "Applause", react_boo: "Boo",
+      funOffCfg: "off in config.features.js (fun.enabled)",
+      accessTitle: "Who can use", whoWidget: "The widget (tasks…)", whoReact: "Reactions", reqPerViewer: "Requests per viewer",
+      whoEveryone: "Everyone", whoSubs: "Subscribers", whoVips: "VIPs", whoMods: "Moderators",
+      accessHint: "The streamer, admins, mods and allowedUsers (config.features.js) can always use it.",
+      queuesTitle: "Queues & timing", tHold: "A short view stays (s)", tSwitch: "Wait before the next view (s)",
+      tPause: "Scroll pause, top and bottom (s)", tSpeed: "Scroll speed (px/s)", tLang: "Languages switch every (s)", tReset: "Back to config",
+      scenePresets: "Presets by OBS scene", assign: "Assign",
+      scenePresetsHint: "When a scene goes live, its preset loads (bold = the current scene). Scenes without one change nothing.",
       rights: "Rights", rightsBy: "Who can change admins and mods", rightsStreamer: "Streamer only", rightsAdmins: "Streamer and admins",
       admins: "Admins", mods: "Mods", adminsHint: "(streamer rights)", modsHint: "(mod commands without the Twitch badge)",
       loginPh: "Twitch login", fromCfg: "in config.features.js", removeX: "Remove {login}",
@@ -91,6 +102,17 @@
       live: "en live", offline: "hors live (pas de comptage)", playground: "Playground : ce panneau pilote l'overlay à gauche", admin: "Admin",
       extraWinNote: "Voir les réglages de la fenêtre principale pour le contrôle",
       features: "Fonctions", viewTitles: "Titres", pomoEnabled: "Minuteur pomodoro", inboxQuestions: "Questions (boîte)", on: "Oui", off: "Non",
+      soundTrigger: "Déclenchement des sons", soundPeople: "Personnes nécessaires", soundCooldown: "Pause entre deux sons (s)", reactShown: "Affichée (s)",
+      bindsTitle: "Smileys → réactions", bindsHint: "Dans le chat, ils comptent comme la commande de la réaction (son compris). Emoji, emotes Twitch ou un mot comme xD.",
+      bindPh: "smileys, séparés par des espaces", react_laugh: "Rire", react_applause: "Applaudissements", react_boo: "Bouh",
+      funOffCfg: "désactivées dans config.features.js (fun.enabled)",
+      accessTitle: "Qui peut l'utiliser", whoWidget: "Le widget (tâches…)", whoReact: "Les réactions", reqPerViewer: "Demandes par viewer",
+      whoEveryone: "Tout le monde", whoSubs: "Abonnés", whoVips: "VIP", whoMods: "Modérateurs",
+      accessHint: "Le streamer, les admins, les modos et allowedUsers (config.features.js) peuvent toujours l'utiliser.",
+      queuesTitle: "Files et rythme", tHold: "Une vue courte reste (s)", tSwitch: "Attente avant la vue suivante (s)",
+      tPause: "Pause du défilement, en haut et en bas (s)", tSpeed: "Vitesse de défilement (px/s)", tLang: "Changement de langue toutes les (s)", tReset: "Revenir à la config",
+      scenePresets: "Profils par scène OBS", assign: "Associer",
+      scenePresetsHint: "Quand une scène passe à l'antenne, son profil se charge (en gras = la scène actuelle). Les scènes sans profil ne changent rien.",
       rights: "Droits", rightsBy: "Qui peut changer admins et modos", rightsStreamer: "Le streamer seul", rightsAdmins: "Le streamer et les admins",
       admins: "Admins", mods: "Modos", adminsHint: "(droits du streamer)", modsHint: "(commandes modo sans le badge Twitch)",
       loginPh: "login Twitch", fromCfg: "dans config.features.js", removeX: "Retirer {login}",
@@ -237,6 +259,7 @@
       try { localStorage.setItem("faelyn-panel-lang", main); location.reload(); return; } catch (e) { /* stays as is */ }
     }
 
+    renderScenePresets(s);
     if (presetUI && s.presets) {
       presetUI.update(s);
       $("presetCount").textContent = String(Object.keys(s.presets).length || "");
@@ -255,10 +278,27 @@
     if (guide && !guideReady) { guideReady = true; guide.refresh(); }
     $("mCheck").classList.toggle("on", !!s.check);
     $("mStrike").classList.toggle("on", !!s.strike);
-    if (document.activeElement !== $("mSmileys")) $("mSmileys").value = s.smileys || "only";
-    $("mSmileys").disabled = !s.fun || !s.funOn;
+    renderReactions(s);
     renderRights(s.rights);
+    renderAdmin(s);
   }
+
+  // Admin: who can use (widget, reactions, requests per viewer) and the queue timings.
+  function renderAdmin(s) {
+    const setVal = (id, v) => { if (v != null && document.activeElement !== $(id)) $(id).value = v; };
+    if (s.access) { setVal("aWidget", s.access.widget); setVal("aReact", s.access.reactions); }
+    setVal("aReqMax", s.reqMax);
+    if (s.timing) { setVal("tHold", s.timing.hold); setVal("tSwitch", s.timing.switch); setVal("tPause", s.timing.pause); setVal("tLang", s.timing.lang); }
+    setVal("tSpeed", s.scrollSpeed);
+  }
+  $("aWidget").onchange = (e) => send(`settings-access ${e.target.value}`);
+  $("aReact").onchange = (e) => send(`settings-access reactions ${e.target.value}`);
+  $("aReqMax").onchange = (e) => send(`requests-config limit ${Math.min(20, Math.max(1, Math.round(Number(e.target.value) || 1)))}`);
+  for (const [id, key] of [["tHold", "hold"], ["tSwitch", "switch"], ["tPause", "pause"], ["tLang", "languages"]]) {
+    $(id).onchange = (e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0) send(`settings-timing ${key} ${n}`); };
+  }
+  $("tSpeed").onchange = (e) => send(`settings-scroll ${Math.max(1, Math.round(Number(e.target.value) || 25))}`);
+  $("tReset").onclick = () => confirmClick($("tReset"), () => send("settings-timing reset"));
 
   function showFeatureTab(name, on) {
     const btn = document.querySelector(`#tabs button[data-tab="${name}"]`);
@@ -273,10 +313,67 @@
     ["inbox", (s) => !!s.inboxOn, (x) => `settings-inbox ${x}`],
     ["inboxQuestions", (s) => !!(s.inboxOptions || {}).questions, (x) => `settings-inbox questions ${x}`, (s) => !!s.inboxOn],
     ["history", (s) => !!s.historyOn, (x) => `settings-history ${x}`],
-    ["reactions", (s) => !!s.funOn, (x) => `reactions-config ${x}`, (s) => !!s.fun],
-    ["sounds", (s) => !!s.funSound, (x) => `reactions-config sounds ${x}`, (s) => !!s.fun && !!s.funOn],
-    ["mentions", (s) => !!s.mentions, (x) => `reactions-config mentions ${x}`, (s) => !!s.fun && !!s.funOn],
   ];
+
+  // Reactions tab: switches, the sound trigger, and the smileys bound to each reaction.
+  const REACTS = [["laugh", "😂"], ["applause", "👏"], ["boo", "👻"]];
+  function toggle(btn, label, on, disabled) {
+    btn.textContent = `${label}: ${t(on ? "on" : "off")}`;
+    btn.classList.toggle("on", on);
+    btn.disabled = disabled;
+  }
+  function renderReactions(s) {
+    const off = !s.fun;
+    $("rNote").textContent = off ? t("funOffCfg") : "";
+    toggle($("rOn"), t("reactions"), !!s.funOn, off);
+    toggle($("rSounds"), t("sounds"), !!s.funSound, off || !s.funOn);
+    toggle($("rMentions"), t("mentions"), !!s.mentions, off || !s.funOn);
+    for (const [id, v] of [["rPeople", s.soundMinUsers], ["rCooldown", s.soundCooldown], ["rShown", s.reactSeconds]]) {
+      if (document.activeElement !== $(id) && v != null) $(id).value = v;
+      $(id).disabled = off || !s.funOn;
+    }
+    if (document.activeElement !== $("mSmileys")) $("mSmileys").value = s.smileys || "only";
+    $("mSmileys").disabled = off || !s.funOn;
+    const box = $("rBinds");
+    // Don't redraw under a field being typed in.
+    if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    box.replaceChildren();
+    const binds = s.smileyBinds || {};
+    for (const [name, emoji] of REACTS) {
+      const line = document.createElement("div");
+      line.className = "bind";
+      const head = document.createElement("div");
+      head.className = "row";
+      head.append(Object.assign(document.createElement("b"), { textContent: `${emoji} ${t("react_" + name)}` }));
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const sm of binds[name] || []) {
+        const b = button(sm + " ✕", "", () => send(`reactions-config bind remove ${sm}`));
+        b.title = t("removeX", { login: sm });
+        chips.append(b);
+      }
+      if (!(binds[name] || []).length) chips.append(Object.assign(document.createElement("span"), { className: "muted", textContent: t("none") }));
+      const add = document.createElement("div");
+      add.className = "row";
+      const input = Object.assign(document.createElement("input"), { type: "text", placeholder: t("bindPh"), maxLength: 120 });
+      const go = button(t("add"), "", () => {
+        const words = input.value.trim().split(/\s+/).filter(Boolean);
+        if (words.length) send(`reactions-config bind ${name} ${words.join(" ")}`);
+        input.value = "";
+        input.blur();
+      });
+      input.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
+      add.append(input, go);
+      line.append(head, chips, add);
+      box.append(line);
+    }
+  }
+  $("rOn").onclick = () => send(`reactions-config ${state && state.funOn ? "off" : "on"}`);
+  $("rSounds").onclick = () => send(`reactions-config sounds ${state && state.funSound ? "off" : "on"}`);
+  $("rMentions").onclick = () => send(`reactions-config mentions ${state && state.mentions ? "off" : "on"}`);
+  $("rPeople").onchange = (e) => send(`reactions-config sounds threshold ${Math.max(1, Math.round(Number(e.target.value) || 1))}`);
+  $("rCooldown").onchange = (e) => send(`reactions-config sounds cooldown ${Math.max(0, Math.round(Number(e.target.value) || 0))}`);
+  $("rShown").onchange = (e) => send(`reactions-config duration ${Math.max(1, Math.round(Number(e.target.value) || 1))}`);
 
   // Rights: who manages them, then the admins and mods (config ones locked, live ones removable).
   function renderRights(r) {
@@ -323,11 +420,43 @@
         const it = items.find((i) => i.sourceName === x.name);
         sources[x.win] = { name: x.name, width: x.width, height: x.height, inScene: !!it, enabled: !!(it && it.sceneItemEnabled), itemId: it ? it.sceneItemId : null };
       }
-      obsInfo = { scene, sources };
+      const scenes = ((await bridge.request("GetSceneList")).scenes || []).map((x) => x.sceneName).reverse();
+      obsInfo = { scene, sources, scenes };
     } catch (e) { obsInfo = null; }
     $("sceneName").textContent = obsInfo ? `🎬 ${obsInfo.scene}` : "";
     if (layoutEditor) layoutEditor.refresh();
+    if (state) renderScenePresets(state);
   }
+
+  // Presets by OBS scene: the assignments (✕ removes), and a scene + preset pair to add.
+  function renderScenePresets(s) {
+    $("sceneBlock").hidden = PLAYGROUND; // no OBS scenes in the playground
+    const map = s.scenePresets || {};
+    const presets = Object.keys(s.presets || {});
+    const box = $("sceneList");
+    box.replaceChildren();
+    for (const [scene, preset] of Object.entries(map)) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const missing = !presets.some((p) => p.toLowerCase() === preset.toLowerCase());
+      row.append(Object.assign(document.createElement("span"), { textContent: `🎬 ${scene} → 💾 ${preset}${missing ? " (?)" : ""}` }),
+        button("✕", "bad", () => send(`presets-scene ${scene} =`)));
+      if (obsInfo && obsInfo.scene === scene) row.firstChild.style.fontWeight = "600";
+      box.append(row);
+    }
+    if (!Object.keys(map).length) box.append(Object.assign(document.createElement("div"), { className: "muted", textContent: t("none") }));
+    const fill = (sel, items) => {
+      if (document.activeElement === sel) return;
+      const cur = sel.value;
+      sel.replaceChildren(...items.map((x) => Object.assign(document.createElement("option"), { value: x, textContent: x })));
+      if (items.includes(cur)) sel.value = cur;
+    };
+    fill($("spScene"), (obsInfo && obsInfo.scenes) || []);
+    fill($("spPreset"), presets);
+    $("spAdd").disabled = !$("spScene").value || !$("spPreset").value;
+  }
+  $("spAdd").onclick = () => send(`presets-scene ${$("spScene").value} = ${$("spPreset").value}`);
+  $("spScene").onchange = $("spPreset").onchange = () => { $("spAdd").disabled = !$("spScene").value || !$("spPreset").value; };
 
   function obsStatus(win) {
     if (!obsInfo) return { cls: "", text: t("obsUnknown") };
@@ -430,6 +559,9 @@
         top: { views: ["pomo"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: true } },
       pomoWin: "", rights: { by: "streamer", admins: ["julichan"], mods: [], cfgAdmins: ["mevdione"], cfgMods: [] },
       groupBy: "challenge", title: "Study with me", check: true, strike: true, fun: true, funOn: true, funSound: true, smileys: "only", mentions: true,
+      smileyBinds: { laugh: ["LUL", "😂"], applause: ["SeemsGood"], boo: ["DansGame"] }, soundMinUsers: 3, soundCooldown: 10, reactSeconds: 5,
+      scenePresets: { "Study": "Study session", "Just chatting": "Just chatting" },
+      access: { widget: "everyone", reactions: "subs" }, reqMax: 1, scrollSpeed: 25, timing: { hold: 8, switch: 1, pause: 3, lang: 3 },
       pomo: { enabled: true, phase: "focus", cycle: 2, cycles: 4, focus: 25, brk: 5, auto: true, paused: false, endsAt: now + 1122000, remaining: 0 },
       tasks: { people: 4, open: 6, done: 5 }, thanks: { present: 3, followers: 2, known: 27, live: true, followersMode: "on" },
       requests: [{ n: 1, text: "Sing the ending theme!", name: "julichan" }, { n: 2, text: "Show us your cat 🐱", name: "Mevdione" }],
@@ -438,7 +570,7 @@
         { n: 2, name: "Pages read", join: true, self: true, people: [{ login: "mevdione", name: "Mevdione", points: 30 }] },
       ],
     };
-    obsInfo = { scene: "Study", sources: { "": { name: "Faelyn widget", width: 380, height: 600, inScene: true, enabled: true, itemId: 1 },
+    obsInfo = { scene: "Study", scenes: ["Starting soon", "Study", "Just chatting", "Break"], sources: { "": { name: "Faelyn widget", width: 380, height: 600, inScene: true, enabled: true, itemId: 1 },
       right: { name: "Faelyn window right", width: 380, height: 600, inScene: true, enabled: false, itemId: 2 } } };
     $("sceneName").textContent = "🎬 Study";
     render();

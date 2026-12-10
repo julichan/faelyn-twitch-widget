@@ -3,6 +3,31 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.2.0 — 2026-12-10
+
+**Reactions**
+- Smileys can be bound to a reaction: in chat they count as its command, sound included. By default the
+  Twitch emotes `LUL` → laugh, `SeemsGood` → applause, `DansGame` → boo. Emoji, emote names or words
+  (xD), anywhere in a message: `!f-reactions-config bind laugh 😂 KEKW`, `bind remove …`, `bind clear`,
+  `bind reset`, or `fun.smileyBinds` in `config.features.js`.
+- The pause between two reaction sounds can be changed live: `!f-reactions-config sounds cooldown 10`.
+
+**Control panel**
+- New 😂 Reactions tab: switches for reactions, sounds and streamer mentions, the sound trigger (people
+  needed, pause between sounds, display time), the bound smileys per reaction, and the smileys mode.
+  The reaction switches left Windows → Main → Features and the Moderation tab.
+- 🔑 Admin tab: **Who can use** (the widget, reactions, requests per viewer) and **Queues & timing**
+  (how long a short view stays, the wait before the next view, scroll pauses and speed, language
+  switching, back to config).
+
+**Presets**
+- A preset can be assigned to an OBS scene: it loads by itself when that scene goes live.
+  `!f-presets-scene <OBS scene> = <preset>`, or the control panel (💾 Presets → Presets by OBS scene).
+
+**Settings**
+- Queue timings change live: `!f-settings-timing hold 12 switch 2 pause 3 languages 5` (`reset` = config);
+  kept in presets.
+
 ## 2.1.0 — 2026-12-10
 
 - `!f-github` (also `!f-about`, French `!f-apropos`): the widget's version and GitHub link, for anyone,

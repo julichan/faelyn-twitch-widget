@@ -89,6 +89,7 @@ window.FAELYN_WIDGET_COMMANDS = {
         smileysArg: { who: "mod", cmd: "smileys" },
         duration: { who: "mod", cmd: "reactions", pre: "duration" },
         mentionsArg: { who: "mod", cmd: "mentions" },
+        bindArg: { who: "mod", cmd: "smileybind" },
         accessArg: { who: "admin", cmd: "access", pre: "reactionsArg" },
       },
     },
@@ -162,6 +163,7 @@ window.FAELYN_WIDGET_COMMANDS = {
       save: { who: "admin", cmd: "preset", pre: "save" },
       load: { who: "admin", cmd: "preset", pre: "load" },
       remove: { who: "admin", cmd: "preset", pre: "remove" },
+      scene: { who: "admin", cmd: "preset", pre: "sceneArg" },
     },
   },
   // Where the widget comes from: !f-github (anyone; at most once every 30 s).
@@ -184,6 +186,7 @@ window.FAELYN_WIDGET_COMMANDS = {
       rights: { who: "admin", cmd: "rights", pre: "rightsArg" },
       background: { who: "admin", cmd: "background" },
       scroll: { who: "admin", cmd: "scroll" },
+      timing: { who: "admin", cmd: "timing" },
       inbox: { who: "admin", cmd: "inbox" },
       history: { who: "admin", cmd: "history" },
     },

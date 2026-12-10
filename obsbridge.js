@@ -73,7 +73,8 @@ window.FaelynObsBridge = (opts) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.op === 0) {
-        const d = { rpcVersion: 1, eventSubscriptions: 1 };
+        // General (1, custom events between the overlay and the panel) + Scenes (4, program scene changes).
+        const d = { rpcVersion: 1, eventSubscriptions: 1 | 4 };
         if (m.d.authentication) d.authentication = await authString(opts.password || "", m.d.authentication.salt, m.d.authentication.challenge);
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) {
@@ -90,6 +91,8 @@ window.FaelynObsBridge = (opts) => {
       } else if (m.op === 5 && m.d.eventType === "CustomEvent") {
         const data = m.d.eventData || {};
         if (data.app === "faelyn-widget" && data.from !== self) opts.onMessage(data);
+      } else if (m.op === 5 && opts.onEvent) {
+        opts.onEvent(m.d.eventType, m.d.eventData || {});
       }
     };
     ws.onclose = (ev) => {

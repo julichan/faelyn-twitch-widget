@@ -51,6 +51,10 @@
   #toast { position: fixed; left: 8px; right: 8px; bottom: 64px; z-index: 60; background: #000c; padding: 6px 8px; border-radius: 6px; display: none; }
   label.chk { display: flex; gap: 4px; align-items: center; }
   #tabs button[hidden] { display: none; }
+  /* Reactions tab: one line per reaction, its bound smileys, a field to add more */
+  .bind { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; border-top: 1px solid var(--line); }
+  .bind:first-child { border-top: 0; }
+  #rBinds { margin-bottom: 4px; }
   /* Windows tab */
   .chips { display: flex; flex-wrap: wrap; gap: 3px; }
   .chips button { font-size: 11px; padding: 1px 7px; border-radius: 10px; }
@@ -96,6 +100,7 @@
       <button data-tab="inbox"><span class="ic">✉</span><span class="lb" data-t="inbox"></span><b class="badge" id="inboxBadge"></b></button>
       <button data-tab="history"><span class="ic">🕘</span><span class="lb" data-t="history"></span></button>
       <button data-tab="presets"><span class="ic">💾</span><span class="lb" data-t="presets"></span></button>
+      <button data-tab="reactions"><span class="ic">😂</span><span class="lb" data-t="reactions"></span></button>
       <button data-tab="mod"><span class="ic">🛡</span><span class="lb" data-t="moderation"></span></button>
       <button data-tab="admin"><span class="ic">🔑</span><span class="lb" data-t="admin"></span></button>
     </nav>
@@ -114,18 +119,49 @@
     </section>
     <section class="tab" data-tab="presets">
       <div class="block"><h3><span data-t="presets"></span><small id="presetCount"></small></h3><div id="presetBox"></div></div>
+      <div class="block" id="sceneBlock"><h3><span data-t="scenePresets"></span></h3>
+        <div class="row muted" data-t="scenePresetsHint"></div>
+        <div id="sceneList"></div>
+        <div class="row"><select id="spScene"></select><span class="muted">→</span><select id="spPreset"></select><button id="spAdd" data-t="assign"></button></div>
+      </div>
     </section>
     <section class="tab" data-tab="mod">
       <div class="block"><h3><span data-t="tasks"></span><small id="taskCount"></small></h3>
         <div class="row"><button id="mClean" data-t="cleanDone"></button><button id="mReset" data-t="resetTasks"></button></div>
         <div class="row"><button id="mCheck" data-t="checkmark"></button><button id="mStrike" data-t="strike"></button></div>
       </div>
-      <div class="block"><h3><span data-t="reactions"></span></h3>
+    </section>
+    <section class="tab" data-tab="reactions">
+      <div class="block"><h3><span data-t="reactions"></span><small id="rNote"></small></h3>
+        <div class="row"><button id="rOn"></button><button id="rSounds"></button><button id="rMentions"></button></div>
+      </div>
+      <div class="block"><h3><span data-t="soundTrigger"></span></h3>
+        <div class="row"><span class="muted" data-t="soundPeople"></span><input type="number" id="rPeople" min="1" max="50">
+          <span class="muted" data-t="soundCooldown"></span><input type="number" id="rCooldown" min="0" max="600">
+          <span class="muted" data-t="reactShown"></span><input type="number" id="rShown" min="1" max="30"></div>
+      </div>
+      <div class="block"><h3><span data-t="bindsTitle"></span></h3>
+        <div class="row muted" data-t="bindsHint"></div>
+        <div id="rBinds"></div>
         <div class="row"><span class="muted" data-t="smileys"></span><select id="mSmileys"><option value="only" data-t="smOnly"></option>
           <option value="any" data-t="smAny"></option><option value="off" data-t="smOff"></option></select></div>
       </div>
     </section>
     <section class="tab" data-tab="admin">
+      <div class="block"><h3><span data-t="accessTitle"></span></h3>
+        <div class="row"><span class="muted" data-t="whoWidget"></span><select id="aWidget"><option value="everyone" data-t="whoEveryone"></option><option value="subs" data-t="whoSubs"></option><option value="vips" data-t="whoVips"></option><option value="mods" data-t="whoMods"></option></select></div>
+        <div class="row"><span class="muted" data-t="whoReact"></span><select id="aReact"><option value="everyone" data-t="whoEveryone"></option><option value="subs" data-t="whoSubs"></option><option value="vips" data-t="whoVips"></option><option value="mods" data-t="whoMods"></option></select></div>
+        <div class="row"><span class="muted" data-t="reqPerViewer"></span><input type="number" id="aReqMax" min="1" max="20"></div>
+        <div class="row muted" data-t="accessHint"></div>
+      </div>
+      <div class="block"><h3><span data-t="queuesTitle"></span></h3>
+        <div class="row"><span class="muted" data-t="tHold"></span><input type="number" id="tHold" min="1" max="120" step="0.5"></div>
+        <div class="row"><span class="muted" data-t="tSwitch"></span><input type="number" id="tSwitch" min="0" max="60" step="0.5"></div>
+        <div class="row"><span class="muted" data-t="tPause"></span><input type="number" id="tPause" min="0" max="60" step="0.5"></div>
+        <div class="row"><span class="muted" data-t="tSpeed"></span><input type="number" id="tSpeed" min="1" max="500"></div>
+        <div class="row"><span class="muted" data-t="tLang"></span><input type="number" id="tLang" min="1" max="120"></div>
+        <div class="row"><button id="tReset" data-t="tReset"></button></div>
+      </div>
       <div class="block"><h3><span data-t="thanks"></span></h3>
         <div class="row"><button id="mThanksReset" data-t="thanksReset"></button></div>
       </div>

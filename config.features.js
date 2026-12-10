@@ -119,12 +119,17 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
     // Which smileys count. Empty = all. Emoji as themselves, Twitch emotes by their name as typed in chat,
     // e.g. ["😂", "🤣", "👏", "❤️", "LUL", "KEKW", "PogChamp", ":)"].
     smileyList: [],
+    // Smileys bound to a reaction: in chat they count as its command (!f-reactions-laugh…), sound included
+    // (once soundMinUsers people sent it). Emoji, Twitch emote names, or any word like "xD"; case doesn't matter.
+    // Moderators: !f-reactions-config bind laugh 😂 KEKW, or the control panel's Reactions tab.
+    smileyBinds: { laugh: ["LUL"], applause: ["SeemsGood"], boo: ["DansGame"] },
     // How long each reaction replaces the title. The same reaction from more people adds "+x" without
     // extending it; different reactions wait their turn (up to 10).
     displaySeconds: 5,
     // Who may play them: "everyone" | "subs" | "vips" | "mods" (allowedUsers and moderators always can).
     whoCanUse: "everyone",
     // Minimum time between two sounds (shared by the three); reactions still show meanwhile.
+    // Moderators: !f-reactions-config sounds cooldown 10, or the control panel.
     cooldownSeconds: 10,
     volume: 0.8,
     // Any file next to overlay.html or a URL; replace with your own recordings if you like.

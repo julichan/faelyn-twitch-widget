@@ -253,7 +253,10 @@ shows only the title (and the pomodoro if on), and the panel shrinks to them.
   (Windows → Main → Titles), or `viewLabels` in `config.appearance.js`. With several views on, each view scrolls down, pauses, scrolls back up, then after
   `viewSwitchDelaySeconds` (default 1) the next view fades in, starting from the top. A view short
   enough not to scroll stays `viewHoldSeconds` (default 8) instead. With a single view, the list just
-  keeps scrolling down and up.
+  keeps scrolling down and up. These timings (and the scroll pauses, `scroll.pauseSeconds`, and the
+  language switching, `languageSwitchSeconds`) change live: `!f-settings-timing hold 12 switch 2 pause 3
+  languages 5` (French `!f-reglages-rythme maintien 12 changement 2 pause 3 langues 5`), `reset` = the
+  config again, or the control panel (🔑 Admin → Queues & timing). Kept in presets.
 - Starting state: `views` in `config.features.js` (`tasks`, `challenges`, `requests`, `thanks`, `chat`, `notes`, `groupChallengesBy`).
 - While a view is off, viewers' commands for it are ignored (no reply). The streamer, admins and
   moderators can still prepare it. Turning a view off keeps its content.
@@ -478,7 +481,13 @@ Viewers react with a command: the **title is replaced** for a moment by a smiley
 
 `!f-reactions` alone shows the reaction help.
 
-- **Smileys in chat** react too, **never with a sound**: emoji (😂) and Twitch emotes (LUL, shown as their
+- **Smileys bound to a reaction** count as its command, **sound included**: by default the Twitch emotes
+  `LUL` → laugh, `SeemsGood` → applause, `DansGame` → boo. Anything can be bound: emoji (😂), emote names
+  (KEKW) or words (xD), matched anywhere in a message, case ignored. Moderators:
+  `!f-reactions-config bind laugh 😂 KEKW xD` (French `!f-reactions-config lier rire …`), `bind remove xD`,
+  `bind clear`, `bind reset` (back to `config.features.js`), `bind` alone lists them; or the control panel's
+  😂 Reactions tab. In config: `fun.smileyBinds: { laugh: [...], applause: [...], boo: [...] }`.
+- **Other smileys in chat** react too, **never with a sound**: emoji (😂) and Twitch emotes (LUL, shown as their
   image). `fun.smileys`: `only` (default, messages made only of smileys: "😂😂" yes, "great 😂" no),
   `any` (any message with one, the first is shown) or `off`; moderators:
   `!f-reactions-config smileys only|any|off` (`!f-reactions-config smileys seuls|tous|non`).
@@ -489,7 +498,8 @@ Viewers react with a command: the **title is replaced** for a moment by a smiley
   bots don't count. `fun.mentions` (on by default); moderators: `!f-reactions-config mentions on|off`.
 - **Live settings** (moderators): `!f-reactions-config duration 8` (`!f-reactions-config duree 8`, 1–30 s),
   `!f-reactions-config sounds threshold 5` (`!f-reactions-config sons seuil 5`, people needed for a
-  sound), and the smiley list with `!f-reactions-config smileys add 😂 LUL`, `remove …`, `list`, `clear`
+  sound), `!f-reactions-config sounds cooldown 10` (`sons delai 10`, seconds between two sounds), and the
+  smiley list with `!f-reactions-config smileys add 😂 LUL`, `remove …`, `list`, `clear`
   (`ajout`, `suppr`, `liste`, `vider`; empty list = all). Streamer and admins:
   `!f-reactions-config access everyone|subs|vips|mods` (who can react).
 - Each reaction stays `fun.displaySeconds` (5 s). When more people send the **same** reaction, it shows
@@ -503,7 +513,7 @@ Viewers react with a command: the **title is replaced** for a moment by a smiley
   moderators and `allowedUsers` always can), `cooldownSeconds`, `volume` and the sound files. The
   included `sounds/laugh.wav` (real crowd laughter, CC BY 3.0) and `applause.wav` (real audience,
   CC0) are recordings, `boo.wav` (ghostly "bouh!") is synthesized; sources and licences are in `sounds/CREDITS.md`.
-  Replace any of them with recordings you like. Both switches are also in the control panel and the playground.
+  Replace any of them with recordings you like. Everything above is also in the control panel's 😂 Reactions tab.
 
 ## Pomodoro
 
@@ -616,16 +626,20 @@ is easier with buttons:
 - **🪟 Windows**: pick a window (Main or an extra one) and edit its layout, as in the playground (see
   [Layout](#layout-split-areas)). Every window has its **Views** (click to switch on / off, lit = on).
   The main window also has its **Features** the same way (pomodoro timer, inbox, inbox questions, chat
-  history, reactions, reaction sounds, streamer mentions) and its OBS source (in the scene / hidden / in
+  history) and view **Titles** and its OBS source (in the scene / hidden / in
   another scene / missing, with its size) with Show / Hide. An extra window also gets its title, pomodoro
   bar, 🗑 and its layout; its OBS source is managed from the main window's settings (or `!f-windows-obs`).
   A field creates a new window.
 - **✉ Inbox** (badge: unread) and **🕘 Chat history**: shown only while switched on. Switched off, the
   overlay does no work for them either (no per-message tracking, nothing sent to the panel).
 - **💾 Presets**.
-- **🛡 Moderation**: **Tasks** (clear finished, reset all, checkmark / strikethrough) and **Reactions**
-  (smileys in chat).
-- **🔑 Admin**: **Thanks** (reset the attendance counts) and **Rights** (who can change admins and mods;
+- **😂 Reactions**: switches for reactions, their sounds and streamer mentions; the sound trigger (people
+  needed, pause between sounds, how long a reaction shows); the smileys bound to each reaction (add / ✕);
+  smileys in chat.
+- **🛡 Moderation**: **Tasks** (clear finished, reset all, checkmark / strikethrough).
+- **🔑 Admin**: **Who can use** (the widget, reactions, requests per viewer), **Queues & timing** (how
+  long a short view stays, the wait before the next view, the scroll pauses and speed, the language
+  switching; "Back to config"), **Thanks** (reset the attendance counts) and **Rights** (who can change admins and mods;
   admins and mods, 🔒 = from `config.features.js`, others removable; add by login).
 
 The last tab used is remembered.
@@ -659,8 +673,9 @@ pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 
 - **Kept in a preset:** views and challenge grouping, layout, extra windows (views, layout, title) and where the pomodoro shows, title, languages, checkmark / strikethrough,
   chat view count, pomodoro durations / cycles / auto / shown (not a running session), reaction switches
-  and settings (reactions, sounds, smileys and their list, mentions, duration, sound threshold), access
-  (widget, reactions), requests per viewer, which note is shown, background, scroll speed, inbox / history switches and inbox questions.
+  and settings (reactions, sounds, smileys and their list, bound smileys, mentions, duration, sound threshold
+  and pause), view titles, queue timings, access (widget, reactions), requests per viewer, which note is
+  shown, background, scroll speed, inbox / history switches and inbox questions.
 - **Never in a preset:** viewers' data (tasks, challenge points, requests, thanks counts, inbox).
 - **Control panel / playground:** a Presets section: name + "Save current", a list with Load and 🗑
   (second click to confirm). **Export…** shows all presets as text to copy (backup or sharing);
@@ -673,8 +688,16 @@ pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 | `!f-presets-load Study session` | `!f-profils-charger Révisions` | Restore them |
 | `!f-presets-remove Study session` | `!f-profils-suppr Révisions` | Delete |
 | `!f-presets` or `!f-presets-list` | `!f-profils` or `!f-profils-liste` | Bot lists the presets |
+| `!f-presets-scene Study scene = Study session` | `!f-profils-scene Scène révisions = Révisions` | Assign a preset to an OBS scene (empty after `=` removes it; alone = the list) |
 
 Up to 20 presets, saved with the overlay's data. Editing a setting in the settings files still takes over.
+
+**Presets by OBS scene:** with the OBS connection on (see [Control panel](#control-panel-obs-dock)), a
+scene can have a preset: when that scene goes live (switching scenes in OBS, or a Studio Mode transition),
+the overlay loads it. Scenes without one change nothing, so live tweaks stay until a scene with a preset
+comes. Set them with `!f-presets-scene <OBS scene> = <preset>` or in the control panel (💾 Presets →
+Presets by OBS scene: pick the scene and the preset, **Assign**; ✕ removes). Deleting a preset removes its
+scene assignments.
 
 ## Inbox & chat history (control panel)
 
