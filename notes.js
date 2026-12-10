@@ -1,4 +1,4 @@
-// Notes view: named Markdown notes written by the streamer/admins (chat, control panel or features.js);
+// Notes view: named Markdown notes written by the streamer/admins (chat, control panel or config.features.js);
 // one is shown at a time. Notes are stored as lines, so chat can edit them line by line.
 window.FaelynWidgetNotes = (api) => {
   "use strict";
@@ -16,7 +16,7 @@ window.FaelynWidgetNotes = (api) => {
   // In chat, a literal \n starts a new line (Twitch messages can't hold line breaks).
   const chatLines = (text) => text.split(/\\n|\n/).map((l) => l.trim().slice(0, MAX_LINE));
 
-  // features.js notes: { show, pages: { name: "markdown" } } — loaded when it changes.
+  // config.features.js notes: { show, pages: { name: "markdown" } } — loaded when it changes.
   function loadConfig(cfg) {
     const d = { pages: {}, current: null };
     for (const [name, text] of Object.entries((cfg && cfg.pages) || {}).slice(0, MAX_NOTES)) {

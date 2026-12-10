@@ -1,6 +1,6 @@
 // Playground command box: type a command (or a chat message) and get guidance above it while typing —
 // categories, then actions with their arguments, what they do and who may use them, then examples.
-// Built from the command catalog (commands.js), the words (lang.js) and the shortcuts (features.js).
+// Built from the command catalog (commands.js), the words (lang.js) and the shortcuts (config.features.js).
 // opts.fixedUser: one sender (the control panel: the streamer), no "send as" row nor rights warnings.
 // opts.commandsOnly: everything typed is a command (the prefix may be left out).
 window.FaelynCommandGuide = (opts) => {
@@ -80,16 +80,18 @@ window.FaelynCommandGuide = (opts) => {
       "notes.delete": "Deletes a note.", "notes.config": "Shows / hides the notes view.",
       "layout.": "The current layout (of a window, if named).", "layout.areas": "Number of areas, 1 to 6.", "layout.rows": "Areas stacked.",
       "layout.columns": "Areas side by side.", "layout.sizes": "Relative size of each area.", "layout.place": "Keeps a view in an area (auto = anywhere).",
-      "layout.reset": "Back to the layout of appearance.js.",
+      "layout.reset": "Back to the layout of config.appearance.js.",
       "windows.": "Lists the extra windows.", "windows.list": "Lists the extra windows.", "windows.views": "Creates a window or sets its views (+view / -view: add / remove).",
       "windows.title": "Shows the title in a window.", "windows.pomo": "Moves the pomodoro line to a window (one window only).",
-      "windows.remove": "Deletes a window (and its OBS source).", "windows.reset": "Back to the windows of appearance.js.",
+      "windows.remove": "Deletes a window (and its OBS source).", "windows.reset": "Back to the windows of config.appearance.js.",
       "windows.obs": "Adds the window's OBS browser source again (no name: every window's), if it's missing.",
       "presets.": "Lists the presets.", "presets.list": "Lists the presets.", "presets.save": "Saves the current display settings.",
       "presets.load": "Restores a preset.", "presets.remove": "Deletes a preset.",
       "settings.": "Help for the settings.", "settings.title": "Custom title (off = none, reset = from config).", "settings.access": "Who may use the widget.",
       "settings.background": "Background color and opacity.", "settings.scroll": "Scrolling speed.", "settings.inbox": "Inbox of messages to the streamer.",
       "settings.history": "Chat history in the control panel.",
+      "settings.admins": "Lists the admins (streamer rights), or adds / removes one.", "settings.mods": "Lists the widget mods (mod commands without the Twitch badge), or adds / removes one.",
+      "settings.rights": "Who may change admins and mods: the streamer only, or admins too (streamer only).",
       "lang.": "Shows the widget's languages, or sets them (replies, overlay texts, command words); the first is the default.",
     },
     fr: {
@@ -126,16 +128,18 @@ window.FaelynCommandGuide = (opts) => {
       "notes.delete": "Supprime une note.", "notes.config": "Affiche / cache la vue notes.",
       "layout.": "La disposition actuelle (d'une fenêtre, si nommée).", "layout.areas": "Nombre de zones, de 1 à 6.", "layout.rows": "Zones empilées.",
       "layout.columns": "Zones côte à côte.", "layout.sizes": "Taille relative de chaque zone.", "layout.place": "Garde une vue dans une zone (auto = n'importe où).",
-      "layout.reset": "Revient à la disposition d'appearance.js.",
+      "layout.reset": "Revient à la disposition d'config.appearance.js.",
       "windows.": "Liste les fenêtres en plus.", "windows.list": "Liste les fenêtres en plus.", "windows.views": "Crée une fenêtre ou règle ses vues (+vue / -vue : ajouter / retirer).",
       "windows.title": "Affiche le titre dans une fenêtre.", "windows.pomo": "Déplace la ligne pomodoro dans une fenêtre (une seule).",
-      "windows.remove": "Supprime une fenêtre (et sa source OBS).", "windows.reset": "Revient aux fenêtres d'appearance.js.",
+      "windows.remove": "Supprime une fenêtre (et sa source OBS).", "windows.reset": "Revient aux fenêtres d'config.appearance.js.",
       "windows.obs": "Rajoute la source navigateur OBS de la fenêtre (sans nom : celles de toutes), si elle manque.",
       "presets.": "Liste les profils.", "presets.list": "Liste les profils.", "presets.save": "Enregistre les réglages d'affichage actuels.",
       "presets.load": "Recharge un profil.", "presets.remove": "Supprime un profil.",
       "settings.": "Aide des réglages.", "settings.title": "Titre perso (non = aucun, défaut = celui de la config).", "settings.access": "Qui peut utiliser le widget.",
       "settings.background": "Couleur et opacité du fond.", "settings.scroll": "Vitesse de défilement.", "settings.inbox": "Boîte des messages au streamer.",
       "settings.history": "Historique du chat dans le panneau de contrôle.",
+      "settings.admins": "Liste les admins (droits du streamer), ou en ajoute / retire un.", "settings.mods": "Liste les modos du widget (commandes modo sans le badge Twitch), ou en ajoute / retire un.",
+      "settings.rights": "Qui peut changer admins et modos : le streamer seul, ou aussi les admins (streamer seul).",
       "lang.": "Affiche les langues du widget, ou les règle (réponses, textes de l'overlay, mots des commandes) ; la première est celle par défaut.",
     },
   };
@@ -143,7 +147,8 @@ window.FaelynCommandGuide = (opts) => {
   const lower = (s) => String(s || "").toLowerCase();
   const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (_, k) => (k === "p" ? opts.prefix() : v && k in v ? String(v[k]) : ""));
   const pool = () => opts.langs().filter((l) => LANGS[l]);
-  const uiLang = () => (pool()[0] === "fr" ? "fr" : "en");
+  // Language of the guide's own texts: opts.uiLang() if given (the page's display language), else the widget's first.
+  const uiLang = () => (opts.uiLang ? (opts.uiLang() === "fr" ? "fr" : "en") : pool()[0] === "fr" ? "fr" : "en");
 
   // ---- the catalog, as the widget reads it ----
   const actionsOf = (cat) => {

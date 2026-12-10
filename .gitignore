@@ -3,3 +3,6 @@
 *~
 .DS_Store
 Thumbs.db
+
+# Local test overrides (never committed, never in a release)
+config.test.js

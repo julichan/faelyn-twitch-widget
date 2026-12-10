@@ -12,6 +12,6 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // Control panel (control.html, docked in OBS) talks to the overlay through OBS's WebSocket server:
   // OBS → Tools → WebSocket Server Settings → Enable, then copy the server password here. See README.
   // The password gives control of OBS.
-  // sourceName: the OBS browser source showing overlay.html, for the card size controls. Empty = found automatically.
+  // sourceName: the OBS browser source showing overlay.html (main window). Empty = found automatically.
   obsWebSocket: { enabled: false, url: "ws://127.0.0.1:4455", password: "", sourceName: "" },
 });

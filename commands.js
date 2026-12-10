@@ -1,6 +1,6 @@
 // Chat command catalog: !f-<category>-<action> [arguments], e.g. !f-tasks-add, !f-pomo-start.
 // Category and action words (per language) are in lang.js (categories, actions); shortcuts in
-// features.js (shortcuts). Each action runs an internal handler of widget.js:
+// config.features.js (shortcuts). Each action runs an internal handler of widget.js:
 //   who: "all" | "mod" | "admin"  — who may use it (and in which help line it shows).
 //   cmd: internal command; pre: an internal argument (lang.js args key) put before the user's text.
 // default: the action run by the category alone (!f-tasks). config: the category's !f-<cat>-config
@@ -174,6 +174,9 @@ window.FAELYN_WIDGET_COMMANDS = {
     actions: {
       title: { who: "admin", cmd: "title" },
       access: { who: "admin", cmd: "access" },
+      admins: { who: "admin", cmd: "rights", pre: "adminsArg" },
+      mods: { who: "admin", cmd: "rights", pre: "modsArg" },
+      rights: { who: "admin", cmd: "rights", pre: "rightsArg" },
       background: { who: "admin", cmd: "background" },
       scroll: { who: "admin", cmd: "scroll" },
       inbox: { who: "admin", cmd: "inbox" },

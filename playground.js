@@ -16,8 +16,42 @@
 
   const QUICK = window.FAELYN_COMMAND_EXAMPLES || { en: [], fr: [] };
 
-  const opts = { lang: "en,fr", opacity: "0.78", scene: "stripes", w: 380, h: 600 };
+  // The playground's own texts (display language: the "Display language" switch; the widget's languages are separate).
+  const TEXT = {
+    en: {
+      uiLang: "Display language", widgetLangs: "Widget languages", opacity: "Background opacity", behind: "Behind", stripes: "test stripes",
+      nothing: "nothing", newStream: "New stream", newStreamTitle: "Thanks view: start counting a new stream", reset: "Reset everything",
+      resizeHint: "Drag a title bar to move a source, its bottom-right corner to resize it (like the OBS source's Width × Height).", chat: "Chat",
+      mainOverlay: "Overlay",
+      chatHint: "Nothing is sent to Twitch and your real list isn't touched. The state is kept while this tab is open. Pomodoro durations can be as short as 0.1 min here to watch phases switch.",
+      panel: "Control panel", panelSmall: "(as docked in OBS)", window: "Window", panelCmd: "Panel: {cmd}",
+      langChanged: "Language changed (the overlay reloads, its content is kept).",
+      newStreamLog: "A new stream starts: subscribers can be counted again for the Thanks view.", resetLog: "Everything reset.",
+      intro: "Type in the bar at the bottom: a chat message, or {p} for a command (hints show above it). Views start off: try {p}tasks-config on first.",
+    },
+    fr: {
+      uiLang: "Langue d'affichage", widgetLangs: "Langues du widget", opacity: "Opacité du fond", behind: "Derrière", stripes: "rayures de test",
+      nothing: "rien", newStream: "Nouveau live", newStreamTitle: "Vue Merci : recommencer le comptage pour un nouveau live", reset: "Tout réinitialiser",
+      resizeHint: "Tire une barre de titre pour déplacer une source, son coin en bas à droite pour la redimensionner (comme la largeur × hauteur de la source OBS).", chat: "Chat",
+      mainOverlay: "Overlay",
+      chatHint: "Rien n'est envoyé à Twitch et ta vraie liste n'est pas touchée. L'état est gardé tant que cet onglet est ouvert. Ici, les durées du pomodoro peuvent descendre à 0,1 min pour voir les phases changer.",
+      panel: "Panneau de contrôle", panelSmall: "(comme dans OBS)", window: "Fenêtre", panelCmd: "Panneau : {cmd}",
+      langChanged: "Langue changée (l'overlay se recharge, son contenu est gardé).",
+      newStreamLog: "Un nouveau live commence : les abonnés peuvent de nouveau être comptés pour la vue Merci.", resetLog: "Tout est réinitialisé.",
+      intro: "Écris dans la barre en bas : un message de chat, ou {p} pour une commande (l'aide s'affiche au-dessus). Les vues sont éteintes au départ : essaie d'abord {p}taches-config oui.",
+    },
+  };
+  const t = (k, v) => String((TEXT[opts.ui] || TEXT.en)[k] || k).replace(/\{(\w+)\}/g, (_, x) => (v && x in v ? v[x] : ""));
+  function applyTexts() {
+    document.documentElement.lang = opts.ui;
+    for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+    $("newStream").title = t("newStreamTitle");
+    for (const [n, obj] of Object.entries(winFrames)) obj.querySelector(".name").textContent = `${t("window")} “${n}”`;
+  }
+
+  const opts = { lang: "en,fr", opacity: "0.78", scene: "stripes", w: 380, h: 600, ui: "" };
   try { Object.assign(opts, JSON.parse(sessionStorage.getItem("faelyn-playground-opts") || "{}")); } catch (e) { /* defaults */ }
+  if (opts.ui !== "en" && opts.ui !== "fr") opts.ui = /^fr\b/i.test(navigator.language || "") ? "fr" : "en";
 
   function frameUrl(win) {
     const q = new URLSearchParams({ playground: "", lang: opts.lang, opacity: opts.opacity });
@@ -27,25 +61,81 @@
   }
 
   // Extra windows (!f-windows-…): one more frame each, as they would be more OBS browser sources.
+  // Testing space: each frame (main overlay "" or a window) is an .obj moved by its title bar; positions and
+  // window sizes are kept in opts (this tab only).
+  opts.pos ||= {};
+  let topZ = 1;
+  opts.sizes ||= {};
+  function place(obj, key, i) {
+    const p = opts.pos[key] || { x: 16 + i * 420, y: 16 };
+    obj.style.left = p.x + "px";
+    obj.style.top = p.y + "px";
+    const cap = obj.querySelector(".cap");
+    cap.onpointerdown = (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      obj.style.zIndex = String(++topZ); // the grabbed source comes to the front
+      const sx = ev.clientX - obj.offsetLeft;
+      const sy = ev.clientY - obj.offsetTop;
+      $("stage").classList.add("dragging");
+      obj.classList.add("drag");
+      const move = (e) => {
+        obj.style.left = Math.max(0, e.clientX - sx) + "px";
+        obj.style.top = Math.max(0, e.clientY - sy) + "px";
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        $("stage").classList.remove("dragging");
+        obj.classList.remove("drag");
+        opts.pos[key] = { x: obj.offsetLeft, y: obj.offsetTop };
+        saveOpts();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
+  }
+  // Size labels (and the sizes kept) follow every frame's resizing.
+  const sizeWatch = typeof ResizeObserver !== "undefined" ? new ResizeObserver((entries) => {
+    for (const en of entries) {
+      const box = en.target;
+      const w = Math.round(box.clientWidth);
+      const h = Math.round(box.clientHeight);
+      if (!w || !h) continue;
+      box.parentElement.querySelector(".size").textContent = `${w} × ${h}`;
+      const key = box.dataset.win || "";
+      if (key) opts.sizes[key] = { w, h };
+      else { opts.w = w; opts.h = h; }
+      saveOpts();
+    }
+  }) : null;
+
   const winFrames = {};
   function syncWindows(names) {
-    for (const n of Object.keys(winFrames)) if (!names.includes(n)) { winFrames[n].remove(); delete winFrames[n]; }
-    for (const n of names) {
-      if (winFrames[n]) continue;
-      const wrap = document.createElement("div");
-      wrap.className = "winWrap";
-      const cap = document.createElement("span");
-      cap.className = "hint";
-      cap.textContent = `${opts.lang.split(",").includes("en") ? "Window" : "Fenêtre"} “${n}” · overlay.html?window=${n}`;
+    for (const n of Object.keys(winFrames)) if (!names.includes(n)) { if (sizeWatch) sizeWatch.unobserve(winFrames[n].querySelector(".frameBox")); winFrames[n].remove(); delete winFrames[n]; }
+    names.forEach((n, i) => {
+      if (winFrames[n]) return;
+      const obj = document.createElement("div");
+      obj.className = "obj";
+      const cap = document.createElement("div");
+      cap.className = "cap";
+      cap.append(Object.assign(document.createElement("b"), { className: "name" }), Object.assign(document.createElement("span"), { className: "size" }));
+      cap.querySelector(".name").textContent = `${t("window")} “${n}”`;
+      cap.title = `overlay.html?window=${n}`;
       const box = document.createElement("div");
       box.className = "frameBox winBox";
+      box.dataset.win = n;
+      const sz = opts.sizes[n];
+      if (sz) { box.style.width = sz.w + "px"; box.style.height = sz.h + "px"; }
       const f = document.createElement("iframe");
       f.src = frameUrl(n);
       box.append(f);
-      wrap.append(cap, box);
-      $("windowsBox").append(wrap);
-      winFrames[n] = wrap;
-    }
+      obj.append(cap, box);
+      $("stage").append(obj);
+      place(obj, n, i + 1);
+      if (sizeWatch) sizeWatch.observe(box);
+      winFrames[n] = obj;
+    });
   }
 
   function loadFrame() {
@@ -90,35 +180,34 @@
   const guide = window.FaelynCommandGuide
     ? window.FaelynCommandGuide({
       container: $("cmdguide"), users: USERS, badge, examples: QUICK,
-      prefix: () => prefix, langs: () => opts.lang.split(","),
+      prefix: () => prefix, langs: () => opts.lang.split(","), uiLang: () => opts.ui,
       current: () => current, setCurrent: (k) => { current = k; },
       send: (text, key) => sendAs(key, text, true),
     })
     : null;
 
-  // Right-hand menu: one control panel section at a time.
-  function showTab(name) {
-    opts.tab = name;
-    for (const el of document.querySelectorAll("#tabs button, .tab")) el.classList.toggle("on", el.dataset.tab === name);
-    saveOpts();
+  // The embedded control panel (control.html?playground): its messages go to the overlay, the overlay's back to it.
+  let lastState = null;
+  const toPanel = (m) => { const f = $("panel").contentWindow; if (f) f.postMessage({ fwToPanel: m }, "*"); };
+  function fromPanel(m) {
+    if (m.kind === "hello") return lastState ? toPanel({ kind: "state", state: lastState }) : $("overlay").contentWindow.postMessage({ fw: "hello" }, "*");
+    if (m.kind === "cmd") { log("sys", null, t("panelCmd", { cmd: prefix + m.cmd })); return $("overlay").contentWindow.postMessage({ fw: "panel", cmd: m.cmd }, "*"); }
+    $("overlay").contentWindow.postMessage({ ...m, fw: m.kind }, "*");
   }
-  for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
 
   window.addEventListener("message", (ev) => {
     const m = ev.data || {};
+    if (ev.source === $("panel").contentWindow) { if (m.fwPanel) fromPanel(m.fwPanel); return; }
     if (m.fw === "ready") {
       prefix = m.prefix || prefix;
+      $("overlay").contentWindow.postMessage({ fw: "hello" }, "*"); // fresh state for the panel
       if (guide) guide.refresh();
     } else if (m.fw === "state") {
       syncWindows(Object.keys(m.state.windows || {}));
-      if (layoutEditor) layoutEditor.update(m.state);
-      if (presetUI) presetUI.update(m.state);
-      if (notesUI) notesUI.update(m.state);
-      if (inboxUI) { const n = inboxUI.update(m.state); $("inboxCount").textContent = n ? n + " unread" : ""; }
-    } else if (m.fw === "presetImported") {
-      if (presetUI) presetUI.imported(m);
-    } else if (m.fw === "historyResult") {
-      if (inboxUI) inboxUI.historyResult(m);
+      lastState = m.state;
+      toPanel({ kind: "state", state: m.state });
+    } else if (m.fw === "presetImported" || m.fw === "historyResult") {
+      toPanel({ ...m, kind: m.fw });
     } else if (m.fw === "reply") {
       log("bot", { name: "Bot" }, (m.threaded ? "↳ " : "") + m.text);
     }
@@ -127,7 +216,9 @@
   $("lang").value = opts.lang;
   $("opacity").value = opts.opacity;
   $("scene").value = opts.scene;
-  $("lang").onchange = (e) => { opts.lang = e.target.value; loadFrame(); if (guide) guide.refresh(); log("sys", null, "Language changed (the overlay reloads, its content is kept)."); };
+  $("lang").onchange = (e) => { opts.lang = e.target.value; loadFrame(); lastState = null; loadPanel(); if (guide) guide.refresh(); log("sys", null, t("langChanged")); };
+  $("uiLang").value = opts.ui;
+  $("uiLang").onchange = (e) => { opts.ui = e.target.value; saveOpts(); applyTexts(); loadPanel(); if (guide) guide.refresh(); };
   $("opacity").onchange = (e) => { opts.opacity = e.target.value; loadFrame(); };
   $("scene").onchange = (e) => { opts.scene = e.target.value; loadFrame(); };
   function saveOpts() {
@@ -139,77 +230,19 @@
     const box = $("frameBox");
     box.style.width = opts.w + "px";
     box.style.height = opts.h + "px";
-    if (document.activeElement !== $("cardW")) $("cardW").value = opts.w;
-    if (document.activeElement !== $("cardH")) $("cardH").value = opts.h;
-    orient();
     saveOpts();
   }
-  function orient() {
-    $("play").classList.toggle("wide", opts.w > opts.h);
-    $("play").classList.toggle("tall", opts.w <= opts.h);
-    $("play").style.setProperty("--frame-h", opts.h + "px");
-  }
-  $("cardW").onchange = () => applySize($("cardW").value, opts.h);
-  $("cardH").onchange = () => applySize(opts.w, $("cardH").value);
-  $("preset").onchange = (e) => {
-    const [w, h] = e.target.value.split("x");
-    if (w && h) applySize(w, h);
-    e.target.value = "";
-  };
-  if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(() => {
-      const box = $("frameBox");
-      const w = Math.round(box.clientWidth);
-      const h = Math.round(box.clientHeight);
-      if (w && h && (w !== opts.w || h !== opts.h)) {
-        opts.w = w;
-        opts.h = h;
-        if (document.activeElement !== $("cardW")) $("cardW").value = w;
-        if (document.activeElement !== $("cardH")) $("cardH").value = h;
-        orient();
-        saveOpts();
-      }
-    }).observe($("frameBox"));
-  }
-  $("newStream").onclick = () => { $("overlay").contentWindow.postMessage({ fw: "newstream" }, "*"); log("sys", null, "A new stream starts: subscribers can be counted again for the Thanks view."); };
-  $("reset").onclick = () => { $("overlay").contentWindow.postMessage({ fw: "reset" }, "*"); $("log").replaceChildren(); log("sys", null, "Everything reset."); };
+  place($("mainObj"), "", 0);
+  if (sizeWatch) sizeWatch.observe($("frameBox"));
+  $("newStream").onclick = () => { $("overlay").contentWindow.postMessage({ fw: "newstream" }, "*"); log("sys", null, t("newStreamLog")); };
+  $("reset").onclick = () => { $("overlay").contentWindow.postMessage({ fw: "reset" }, "*"); $("log").replaceChildren(); log("sys", null, t("resetLog")); };
 
-  const inboxUI = window.FaelynInboxUI
-    ? window.FaelynInboxUI({
-      lang: opts.lang.split(",").includes("en") ? "en" : "fr", inboxEl: $("inboxBox"), historyEl: $("historyBox"),
-      send: (m) => {
-        if (m.kind === "cmd") { log("sys", null, `${prefix}${m.cmd}`); return $("overlay").contentWindow.postMessage({ fw: "panel", cmd: m.cmd }, "*"); }
-        $("overlay").contentWindow.postMessage({ ...m, fw: m.kind }, "*");
-      },
-    })
-    : null;
-  const notesUI = window.FaelynNotesUI
-    ? window.FaelynNotesUI({
-      lang: opts.lang.split(",").includes("en") ? "en" : "fr", container: $("notesBox"),
-      send: (m) => { log("sys", null, `Notes: ${m.action} “${m.name}”`); $("overlay").contentWindow.postMessage({ ...m, fw: "notes" }, "*"); },
-    })
-    : null;
-  const presetUI = window.FaelynPresetUI
-    ? window.FaelynPresetUI({
-      lang: opts.lang.split(",").includes("en") ? "en" : "fr", container: $("presetBox"),
-      send: (m) => {
-        if (m.kind === "cmd") { log("sys", null, `Preset: ${prefix}${m.cmd}`); return $("overlay").contentWindow.postMessage({ fw: "panel", cmd: m.cmd }, "*"); }
-        $("overlay").contentWindow.postMessage({ ...m, fw: m.kind }, "*");
-      },
-    })
-    : null;
-  const layoutEditor = window.FaelynLayoutEditor
-    ? window.FaelynLayoutEditor($("layoutBox"), {
-      lang: opts.lang.split(",").includes("en") ? "en" : "fr",
-      send: (cmd) => {
-        log("sys", null, `Layout: ${prefix}${cmd}`);
-        $("overlay").contentWindow.postMessage({ fw: "panel", cmd }, "*");
-      },
-    })
-    : null;
-  showTab(opts.tab || "layout");
+  // The panel speaks the playground's first language.
+  function loadPanel() { lastState = null; $("panel").src = `control.html?playground&lang=${opts.ui}`; }
+  loadPanel();
   if (guide) guide.refresh();
   if (window.FAELYN_WIDGET_VERSION) $("version").textContent = "v" + window.FAELYN_WIDGET_VERSION;
   loadFrame();
-  log("sys", null, `Type in the bar at the bottom: a chat message, or ${prefix} for a command (hints show above it). Views start off: try ${prefix}tasks-config on first.`);
+  applyTexts();
+  log("sys", null, t("intro", { p: prefix }));
 })();

@@ -15,8 +15,8 @@ Built on Twitch's current chat API: EventSub WebSocket (`channel.chat.message`) 
 third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
-(challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `connection.js` / `features.js` / `appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
+(challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `config.connection.js` / `config.features.js` / `config.appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
+`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
 
 [Watch the demo video](demo.mp4): commands typed in chat and the overlay reacting.
 
@@ -25,14 +25,17 @@ Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `c
 Nothing here touches Twitch or the real list.
 
 - **`playground.html`** (best way to try everything): the overlay with a fake Twitch chat log beside it (tall
-  card) or under it (wide card), and the control panel's sections (inbox, chat history, notes, presets,
-  layout) as tabs on the right. Type in the **command bar** at the bottom: pick who is typing (streamer,
+  card) or under it (wide card), and the real control panel on the right (as docked in OBS, driving this
+  overlay; its command bar is the playground's). Type in the **command bar** at the bottom: pick who is typing (streamer,
   moderator, subscriber, VIP, viewer), then a chat message or a `!f-…` command. While you type, guidance opens
   above the bar: the categories, then the actions with their arguments, what they do and who may use them,
   then examples to click (Tab completes, ↑ ↓ choose, Enter sends). Watch the overlay react and the bot reply.
-  Settings at the top: language (English / French / both), background opacity, test background,
-  "New stream" (for the Thanks counts) and reset. Card size: Width / Height fields above the overlay,
-  a presets dropdown, or drag its bottom-right corner, like changing the OBS source's Width × Height. Pomodoro durations can be as short as 0.1 min
+  The page is one screen: a large testing space on the left, where the overlay and each extra window are
+  sources you move by their title bar and resize by their corner (positions kept while the tab is open);
+  the control panel and the chat on the right; the command bar at the bottom.
+  Settings at the top: display language (the playground, its panel and command bar), widget languages
+  (English / French / both), background opacity, test background, "New stream" (for the Thanks counts)
+  and reset. Card size: drag a source's bottom-right corner, like changing the OBS source's Width × Height. Pomodoro durations can be as short as 0.1 min
   there, to watch phases switch. The state is kept while the tab is open.
 
 - `overlay.html?demo`: a scripted demo where tasks appear one by one. Options: `&lang=fr` or `&lang=en,fr`,
@@ -42,7 +45,7 @@ Nothing here touches Twitch or the real list.
 
 ## Language
 
-`languages` in `features.js` lists the enabled languages, e.g. `["en", "fr"]` or just `["fr"]`.
+`languages` in `config.features.js` lists the enabled languages, e.g. `["en", "fr"]` or just `["fr"]`.
 
 - **Overlay texts** (pomodoro labels, empty-list hint, red notices) switch between the enabled languages every
   `languageSwitchSeconds` (default 3) with a short fade. With a single language nothing switches.
@@ -53,7 +56,7 @@ Nothing here touches Twitch or the real list.
   `!f-tasks-add` an English one (if English is enabled). When the words don't tell (shortcuts, words
   that are the same in both languages such as `!f-pomo-pause`, or English words on a stream without
   English), the bot uses the language you last used, else the first enabled language.
-  With `replyInFirstLanguage: true` in `features.js`, the bot always replies in the first language of
+  With `replyInFirstLanguage: true` in `config.features.js`, the bot always replies in the first language of
   `languages` (help, pomodoro announcements and request announcements included), whatever words were typed.
 - Task text is whatever viewers type and is never translated.
 - A mod changes the list live: `!f-lang en fr` (French `!f-langue fr en`); the first is the default.
@@ -88,18 +91,16 @@ advance. Solid chips are pinned, dashed chips placed automatically.
 | `!f-layout-rows` / `!f-layout-columns` | `!f-dispo-lignes` / `!f-dispo-colonnes` | Stacked / side by side |
 | `!f-layout-sizes 50 30 20` | `!f-dispo-tailles 50 30 20` | Area sizes (relative, one per area) |
 | `!f-layout-place chat 2` / `!f-layout-place chat auto` | `!f-dispo-placer chat 2` / `auto` | Pin a view to an area / unpin it |
-| `!f-layout-reset` | `!f-dispo-reset` | Back to `layout` in `appearance.js` |
+| `!f-layout-reset` | `!f-dispo-reset` | Back to `layout` in `config.appearance.js` |
 
 **Card size:** the card fills the OBS browser source, so its size is the source's Width × Height.
-The control panel's Layout section shows the overlay's source and its size, with Width / Height fields
-and presets (Tall 380×600, Tall XL 420×900, Wide strip 900×300); Apply resizes the source in OBS and
-the content reflows. The panel finds the source by itself (the browser source showing
-`overlay.html`); if it can't, set its name in `connection.js` → `obsWebSocket.sourceName`. Resizing this
-way is better than dragging the source's red frame in the scene, which stretches the picture instead.
+Set it in the source's properties in OBS (for example 380×600 tall, 420×900 tall XL, 900×300 wide strip);
+the content reflows. That is better than dragging the source's red frame in the scene, which stretches the
+picture instead. The control panel's Windows tab shows the main source's current size.
 Stacked areas suit a tall card, side-by-side areas a wide strip.
 
-Streamer and admins only. Starting layout: `layout` in `appearance.js` (`areas`, `direction`, `sizes`,
-`assign` such as `{ chat: 2 }`). Changes are saved; editing `layout` in `appearance.js` takes over again.
+Streamer and admins only. Starting layout: `layout` in `config.appearance.js` (`areas`, `direction`, `sizes`,
+`assign` such as `{ chat: 2 }`). Changes are saved; editing `layout` in `config.appearance.js` takes over again.
 
 ## Several windows (more OBS sources)
 
@@ -107,8 +108,8 @@ Besides the main card, the overlay can show **extra windows**: separate OBS brow
 its own views and layout, placed anywhere on the scene. Example: tasks and the pomodoro in the main
 card on the left, chat and notes in a "right" window on the right.
 
-1. Create the window in chat: `!f-windows-views right chat notes` (or in the control panel's Layout
-   section: type a name, **Add**, then click the views it shows).
+1. Create the window in chat: `!f-windows-views right chat notes` (or in the control panel's Windows
+   tab: type a name, **Add**, then click the views it shows).
 2. In OBS, add another **Browser** source. Leave **Local file** unchecked (a local file can't take
    `?window=…`) and set **URL** to `http://absolute/`, then the full path of `overlay.html`, then
    `?window=right`:
@@ -121,7 +122,7 @@ card on the left, chat and notes in a "right" window on the right.
    sees no data.
 3. Give it the size you like (it fits itself, like the main card).
 
-**With the OBS connection on** (`obsWebSocket.enabled` in `connection.js`, as for the control panel), steps 2
+**With the OBS connection on** (`obsWebSocket.enabled` in `config.connection.js`, as for the control panel), steps 2
 and 3 are automatic: creating a window adds its browser source "Faelyn window right" to the current scene,
 with the right address, the main source's size, to the right of the overlay sources already there; removing
 the window deletes that source (only the one showing `?window=right`). Loading a preset or
@@ -150,7 +151,7 @@ which command creates it.
 | `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
 | `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (and its OBS source with the OBS connection on; otherwise it shows the red bar) |
 | `!f-windows-obs right` | `!f-fenetres-obs droite` | Adds the window's OBS source again if it's missing (no name: every window's) |
-| `!f-windows-reset` | `!f-fenetres-reset` | Back to `windows` in `appearance.js` |
+| `!f-windows-reset` | `!f-fenetres-reset` | Back to `windows` in `config.appearance.js` |
 
 **Layout of a window:** every `!f-layout-…` command takes the window's name, anywhere after the action:
 `!f-layout-areas 2 right`, `!f-layout-columns right`, `!f-layout-place chat 1 right`, `!f-layout right`.
@@ -160,8 +161,8 @@ Without a name it's the main card (`main` also works). The control panel's layou
 **Names:** letters, digits, `-` or `_`, up to 20, not a number and not a word the commands already use
 (`side`, `chat`, `rows`, `main`…); the bot says so if a name can't be used.
 
-Streamer and admins only. Starting windows: `windows` in `appearance.js`. Changes are saved and kept in
-presets; editing `windows` in `appearance.js` takes over again.
+Streamer and admins only. Starting windows: `windows` in `config.appearance.js`. Changes are saved and kept in
+presets; editing `windows` in `config.appearance.js` takes over again.
 
 ## Commands and help
 
@@ -197,7 +198,7 @@ settings…); `lang.js` has every word.
   `!f-reactions-config sounds off`, `!f-chat-config 12`. Each section below lists its options.
 - **Unknown action** (`!f-tasks-foo`): the bot replies with that category's help.
 
-**Shortcuts** (`shortcuts` in `features.js`): short words that replace a category or an action, in any
+**Shortcuts** (`shortcuts` in `config.features.js`): short words that replace a category or an action, in any
 language. `!f-t-a buy milk` = `!f-tasks-add buy milk`, `!f-c-j 2` = `!f-challenges-join 2`.
 An action shortcut works in every category that has that action. A list covers several actions with
 one shortcut: `l: ["list", "laugh"]` means *list* in tasks (`!f-t-l`) and *laugh* in reactions
@@ -246,7 +247,7 @@ shows only the title (and the pomodoro if on), and the panel shrinks to them.
   `viewSwitchDelaySeconds` (default 1) the next view fades in, starting from the top. A view short
   enough not to scroll stays `viewHoldSeconds` (default 8) instead. With a single view, the list just
   keeps scrolling down and up.
-- Starting state: `views` in `features.js` (`tasks`, `challenges`, `requests`, `thanks`, `chat`, `notes`, `groupChallengesBy`).
+- Starting state: `views` in `config.features.js` (`tasks`, `challenges`, `requests`, `thanks`, `chat`, `notes`, `groupChallengesBy`).
 - While a view is off, viewers' commands for it are ignored (no reply). The streamer, admins and
   moderators can still prepare it. Turning a view off keeps its content.
 
@@ -283,16 +284,24 @@ set `whoCanUse: "mods"` and list them. Anyone not allowed gets "Sorry, you can't
 **Changing access live** (streamer and admins): `!f-settings-access everyone|subs|vips|mods`
 (`!f-reglages-acces toutlemonde|abonnes|vips|modos`) sets who can use the widget;
 `!f-reactions-config access subs` (or `!f-settings-access reactions subs`) does the same for reactions
-only. Saved, and included in presets; editing `whoCanUse` in `features.js` takes over again.
+only. Saved, and included in presets; editing `whoCanUse` in `config.features.js` takes over again.
 
 **Admins:** `whoCanAdmin` lists login names that can do everything the streamer can: views,
 challenges, pomodoro, and all "streamer/mods" commands above (e.g. `["julichan"]`). The streamer is
-always an admin.
+always an admin. `whoCanMod` lists login names that get the moderator commands without the Twitch mod badge.
+
+**Changing admins and mods live:** `!f-settings-admins add|remove <login>` and
+`!f-settings-mods add|remove <login>` (`!f-reglages-admins ajout|suppr <login>`, `!f-reglages-modos …`);
+without arguments they list them. Also in the control panel (🔑 Admin → Rights). Who may do it is
+`whoSetsRights`: `"streamer"` (default) or `"admins"` (the streamer and admins); only the streamer changes
+it live, with `!f-settings-rights streamer|admins` (`!f-reglages-droits …`). People listed in
+`config.features.js` can't be removed live (🔒 in the panel). Live changes are kept with the widget's data
+in OBS, not in presets.
 
 | Who | Task commands | "streamer/mods" commands | Join / own points in challenges | `!f-settings-…`, views' `config`, challenge management, `!f-challenges-points 2 @user`, pomodoro |
 |---|---|---|---|---|
-| Streamer, `whoCanAdmin` | ✔ | ✔ | ✔ | ✔ |
-| Moderators | ✔ | ✔ | when opened | ✘ |
+| Streamer, admins (`whoCanAdmin` or added live) | ✔ | ✔ | ✔ | ✔ |
+| Moderators (Twitch badge, `whoCanMod` or added live) | ✔ | ✔ | when opened | ✘ |
 | `allowedUsers`, or matching `whoCanUse` | ✔ | ✘ | when opened | ✘ |
 | Everyone else | ✘ | ✘ | ✘ | ✘ |
 
@@ -363,9 +372,9 @@ request appears on the overlay with their name under it, like a signature ("— 
 
 - **Anyone** can send one: `whoCanUse` and `allowedUsers` don't apply here. Shortcuts: `!f-rq-a <text>`,
   `!f-rq-rm`.
-- One pending request per viewer by default (`requests.maxPerUser` in `features.js`, or
+- One pending request per viewer by default (`requests.maxPerUser` in `config.features.js`, or
   `!f-requests-config limit`), 20 in total, 100 characters each. The live setting is saved and goes into
-  presets; editing `maxPerUser` in `features.js` takes over again.
+  presets; editing `maxPerUser` in `config.features.js` takes over again.
 - When the last request is done, refused or withdrawn, the view turns itself off again. With other
   views on, requests take their turn in the rotation.
 - Moderators can't complete or refuse requests; only the streamer and admins can.
@@ -376,7 +385,7 @@ The latest chat messages on the overlay, newest at the bottom, names in their ch
 emotes as images.
 
 - Streamer and admins: `!f-chat-config on` / `off`; `!f-chat-config 12` shows the last 12 (1–30) and
-  turns the view on. Default count: `chatView.count` in `features.js` (8). Also in the control panel.
+  turns the view on. Default count: `chatView.count` in `config.features.js` (8). Also in the control panel.
 - Left out: commands (anything starting with `!`), the widget bot's own replies, and the accounts in
   `chatView.ignoreUsers` (Nightbot, StreamElements, Streamlabs, Moobot, Fossabot by default).
 - **Moderation is mirrored:** a message deleted by a moderator, a user timed out or banned, or a
@@ -404,14 +413,12 @@ There can be several **named notes**; one is shown at a time, and the vertical l
 | `!f-notes-config on` / `off` | `!f-notes-config oui` / `non` | Show / hide the view |
 
 - Streamer and admins only. Shortcut: `!f-n-a # Rules` = `!f-notes-add # Rules`.
-- Line editing works on the **current** note. To prepare another note without showing it, use the
-  control panel (or `!f-notes-show` it while the view is off).
+- Line editing works on the **current** note. To prepare another note without showing it,
+  turn the view off (`!f-notes-config off`), `!f-notes-show` it, edit it, then turn the view back on.
 - **Markdown:** `#`, `##`, `###` titles, `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `- ` lists,
   `1. ` lists, `- [ ]` / `- [x]` checkboxes, `> ` quotes, `---` lines, emoji. Links show their text only.
-  Each line is one block; an empty line (from the panel) adds a small gap.
-- **Control panel / playground:** a Notes section: pick a note, edit it in a text box, Save, Show on
-  stream, rename (name field + Save), 🗑, and create new notes.
-- **features.js:** `notes: { show: "rules", pages: { rules: "# Chat rules\n- Be kind" } }` gives the
+  Each line is one block; an empty line (`\n\n`) adds a small gap.
+- **config.features.js:** `notes: { show: "rules", pages: { rules: "# Chat rules\n- Be kind" } }` gives the
   starting notes. Editing this block replaces the notes edited live (like the other settings).
 - Limits: 20 notes, 80 lines each, 300 characters per line, names up to 30 characters. The current note
   is kept in presets; the notes' contents are not.
@@ -431,7 +438,7 @@ follower who subscribes during the stream moves to Subscribers (still counted on
   before this feature, run it again (the control panel says so while followers can't be checked).
   Without it, only subscribers are counted.
 - The **streamer** and the bot account are never listed, even with a subscriber badge.
-- `thanks: { followers: false }` in `features.js` counts subscribers only (no headings then).
+- `thanks: { followers: false }` in `config.features.js` counts subscribers only (no headings then).
 - **Once per stream:** the overlay asks Twitch every 2 minutes whether the channel is live and which
   broadcast it is. Each subscriber counts once per broadcast, however much they chat; a new broadcast
   starts a new "present" list, and the counts keep adding up.
@@ -485,7 +492,7 @@ Viewers react with a command: the **title is replaced** for a moment by a smiley
   same reaction, once, when the 3rd joins (one person alone stays silent). Sounds also play at most
   once per `fun.cooldownSeconds` (10 s), so a burst doesn't stack audio. They go
   through the overlay, like the pomodoro sounds (see [Pomodoro sounds](#pomodoro-sounds), "Who hears it").
-- `fun` in `features.js`: `enabled`, `sound`, `displaySeconds`, `whoCanUse` (`everyone` by default;
+- `fun` in `config.features.js`: `enabled`, `sound`, `displaySeconds`, `whoCanUse` (`everyone` by default;
   moderators and `allowedUsers` always can), `cooldownSeconds`, `volume` and the sound files. The
   included `sounds/laugh.wav` (real crowd laughter, CC BY 3.0) and `applause.wav` (real audience,
   CC0) are recordings, `boo.wav` (ghostly "bouh!") is synthesized; sources and licences are in `sounds/CREDITS.md`.
@@ -501,7 +508,7 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 |---|---|---|
 | `!f-pomo` | `!f-pomo` | Bot replies with the current state |
 | `!f-pomo-config on` / `off` | `!f-pomo-config oui` / `non` | Show / hide the pomodoro |
-| `!f-pomo-start` or `!f-pomo-start 50 10 3` | `!f-pomo-demarrer 50 10 3` | Start a session: focus minutes, break minutes, max cycles (defaults from `features.js`: 25 / 5 / 4). Also shows it |
+| `!f-pomo-start` or `!f-pomo-start 50 10 3` | `!f-pomo-demarrer 50 10 3` | Start a session: focus minutes, break minutes, max cycles (defaults from `config.features.js`: 25 / 5 / 4). Also shows it |
 | `!f-pomo-pause` / `!f-pomo-resume` | `!f-pomo-pause` / `!f-pomo-reprendre` | Pause / continue |
 | `!f-pomo-skip` (or `-next`) | `!f-pomo-passer` (or `-suivant`) | End the current phase now and go to the next |
 | `!f-pomo-stop` | `!f-pomo-arret` | End the session |
@@ -542,8 +549,8 @@ others: give it its own area (`!f-layout-areas 2`, `!f-layout-place pomodoro 2`)
 - **One place only:** the pomodoro shows in a single window. The ring is in one window at a time
   (turning it on somewhere removes it from the others), and while it's shown no line appears anywhere.
 - Turning the ring on also shows the pomodoro; `!f-pomo-config off` hides it, ring included.
-- Colors: `pomoFocus` and `pomoBreak` in `appearance.js` → `colors`; starting style: `pomodoroStyle` in
-  `appearance.js`; starting view: `views.pomodoro` in `features.js`. The style is kept in presets.
+- Colors: `pomoFocus` and `pomoBreak` in `config.appearance.js` → `colors`; starting style: `pomodoroStyle` in
+  `config.appearance.js`; starting view: `views.pomodoro` in `config.features.js`. The style is kept in presets.
 - Control panel: **Pomodoro graphic** button with the views, and a **Graphic style** menu in the Pomodoro section.
 
 - **Session:** focus 1 → break → focus 2 → … → last focus → done. There's no break after the last
@@ -554,11 +561,11 @@ others: give it its own area (`!f-layout-areas 2`, `!f-layout-place pomodoro 2`)
   the language of the streamer's last `!f-pomo-…` command. Turn off with `pomodoro.announce: false`.
 - **Limits:** focus 1–180 min, break 1–60 min, 1–20 cycles.
 - The timer is saved like the tasks and keeps running while OBS is closed. Editing the `pomodoro`
-  block in `features.js` resets the timer to the new defaults.
+  block in `config.features.js` resets the timer to the new defaults.
 
 ### Pomodoro sounds
 
-`pomodoro.sounds` in `features.js` sets one sound per event. Empty = silent (the default).
+`pomodoro.sounds` in `config.features.js` sets one sound per event. Empty = silent (the default).
 
 | Setting | Plays when |
 |---|---|
@@ -590,8 +597,8 @@ sound plays one minute later.
 commands from its command bar and a few tabs, and nothing appears in chat (except announcements meant for
 viewers, like "✅ Request 1 done"). The chat commands keep working too.
 
-It's one column made for a small dock (300 × 400 is fine): the connection, the current OBS scene and the
-🌐 widget languages on top, then a row of tabs (icons; their names show when the dock is wider than 640 px), the chosen tab in
+It's one column made for a small dock (300 × 400 is fine): the connection, the current OBS scene, the
+🖥 panel language and the 🌐 widget languages on top, then a row of tabs (icons; their names show when the dock is wider than 640 px), the chosen tab in
 the middle, and a **command bar** at the bottom. Type any command there (the `!f-` can be left out): as in
 the playground, guidance opens above it while you type (categories, actions with their arguments, what they
 do, examples), Tab completes, Enter sends. Commands are sent as the streamer.
@@ -599,19 +606,28 @@ do, examples), Tab completes, Enter sends. Commands are sent as the streamer.
 Most things are done with commands in the bar (pomodoro, requests, challenges, views, title…); the tabs keep what
 is easier with buttons:
 
-- **▦ Layout**: the layout editor (see [Layout](#layout-split-areas)), main card and windows.
-- **🪟 Windows**: the main card and each extra window with its OBS source: in the scene / hidden / in
-  another scene / missing, with Show / Hide, size (Width × Height, Apply; presets for the main card), **Add
-  to OBS** when the source is missing; per window its views, title and pomodoro line, and 🗑. A field creates
-  a new window. The tab's badge counts windows without an OBS source.
-- **✉ Inbox** (badge: unread), **🕘 Chat history**, **📝 Notes** (see [Notes](#notes)), **💾 Presets**.
-- **🛡 Moderation**: clear finished tasks, reset all tasks, checkmark / strikethrough, reactions, sounds,
-  smileys, mentions, reset the thanks counts.
+- **🪟 Windows**: pick a window (Main or an extra one) and edit its layout, as in the playground (see
+  [Layout](#layout-split-areas)). Every window has its **Views** (click to switch on / off, lit = on).
+  The main window also has its **Features** the same way (pomodoro timer, inbox, inbox questions, chat
+  history, reactions, reaction sounds, streamer mentions) and its OBS source (in the scene / hidden / in
+  another scene / missing, with its size) with Show / Hide. An extra window also gets its title, pomodoro
+  bar, 🗑 and its layout; its OBS source is managed from the main window's settings (or `!f-windows-obs`).
+  A field creates a new window.
+- **✉ Inbox** (badge: unread) and **🕘 Chat history**: shown only while switched on. Switched off, the
+  overlay does no work for them either (no per-message tracking, nothing sent to the panel).
+- **💾 Presets**.
+- **🛡 Moderation**: **Tasks** (clear finished, reset all, checkmark / strikethrough) and **Reactions**
+  (smileys in chat).
+- **🔑 Admin**: **Thanks** (reset the attendance counts) and **Rights** (who can change admins and mods;
+  admins and mods, 🔒 = from `config.features.js`, others removable; add by login).
 
 The last tab used is remembered.
 
-Destructive buttons (remove, stop, reset, clear) need a second click within 3 seconds. The panel uses
-the first language in `languages`. Preview it without OBS: `control.html?demo`.
+Destructive buttons (remove, stop, reset, clear) need a second click within 3 seconds.
+
+**Two language selectors:** 🖥 is the panel's own display language (this dock only, remembered): **Auto**
+follows the widget's first language, or pick one. 🌐 sets the widget's languages: what viewers see and the
+command words chat accepts (same as `!f-lang`). Preview the panel without OBS: `control.html?demo`.
 
 **How it works:** the panel and the overlay talk through OBS's built-in WebSocket server (OBS 28 or
 newer), so they work whatever the browser source setup.
@@ -619,7 +635,7 @@ newer), so they work whatever the browser source setup.
 **Setup (once):**
 1. OBS → **Tools → WebSocket Server Settings** → check **Enable WebSocket server**. Click **Show
    Connect Info** and copy the **Server Password** (and port, normally 4455).
-2. In `connection.js`: `obsWebSocket: { enabled: true, url: "ws://127.0.0.1:4455", password: "<that password>" }`.
+2. In `config.connection.js`: `obsWebSocket: { enabled: true, url: "ws://127.0.0.1:4455", password: "<that password>" }`.
 3. Refresh the overlay's browser source.
 4. OBS → **Docks → Custom Browser Docks**: name `Faelyn`, URL = the full path of `control.html` as a
    file URL, e.g. `file:///C:/Users/<you>/faelyn-twitch-widget/control.html`. Apply, then place the dock.
@@ -627,7 +643,7 @@ newer), so they work whatever the browser source setup.
 The dot at the top of the panel shows the connection: green = connected to the overlay, orange =
 connected to OBS but the overlay isn't answering (is it in a scene and refreshed?), red = not
 connected (check the WebSocket settings and password). **The password gives control of OBS: never
-show `connection.js` on stream.**
+show `config.connection.js` on stream.**
 
 ## Presets
 
@@ -658,7 +674,7 @@ Up to 20 presets, saved with the overlay's data. Editing a setting in the settin
 So the streamer doesn't miss a message. Both live in the control panel (and the playground), never on
 stream. **Both are off by default**: turn each on with its On/Off button in the panel, `!f-settings-inbox on|off` /
 `!f-settings-history on|off` (`!f-reglages-boite oui|non` / `!f-reglages-historique oui|non`, streamer and admins), or
-`inbox.enabled` / `history.enabled` in `features.js`. While off, nothing is collected (turning history off
+`inbox.enabled` / `history.enabled` in `config.features.js`. While off, nothing is collected (turning history off
 also empties it). Presets remember both switches.
 
 **Inbox:** keeps messages until the streamer marks them read.
@@ -676,7 +692,7 @@ items (the 🔔 button mutes it). Unread items are saved and survive restarts; u
 user. Kept in memory only (not saved).
 
 Messages deleted by moderators (or from users timed out / banned, or a cleared chat) disappear from the
-inbox and the history too. Settings: `inbox` in `features.js`.
+inbox and the history too. Settings: `inbox` in `config.features.js`.
 
 ## Releases and updates
 
@@ -685,14 +701,34 @@ as `faelyn-twitch-widget-X.Y.Z.zip`, with its notes (the same as in [CHANGELOG.m
 version you run shows on the playground's title, in the control panel's top line (hover it) and in the
 overlay's browser console.
 
-**Updating:** your settings are in `connection.js`, `features.js` and `appearance.js`, and your data (tasks,
+**Updating:** your settings are in `config.connection.js`, `config.features.js` and `config.appearance.js`, and your data (tasks,
 challenges, notes, presets, login…) is saved in OBS, not in the files.
 1. Keep a copy of your three settings files.
 2. Unzip the new version over the old folder (same place, so OBS keeps finding `overlay.html` and
    `control.html`).
-3. Put your `connection.js` back. For `features.js` and `appearance.js`, put yours back too, unless the
-   changelog says they gained settings you want: then copy your values into the new files.
+3. Put your `config.connection.js` back. For `config.features.js` and `config.appearance.js`, put yours back too, unless the
+   changelog says they gained settings you want: then copy your values into the new files. Coming from
+   1.0.0, the files were renamed: your `connection.js`, `features.js` and `appearance.js` become
+   `config.connection.js`, `config.features.js` and `config.appearance.js` (delete the old ones).
 4. In OBS, **Refresh cache of current page** on the overlay sources and the control panel dock.
+
+**Test overrides:** to try things with your own OBS without touching your settings files, create
+`config.test.js` next to them. It is loaded last by the overlay, the control panel and the playground, and
+any setting from the three files can be overridden there (objects are merged one level deep, so
+`obsWebSocket: { enabled: true, password: "…" }` keeps the other OBS fields):
+
+```js
+((over) => {
+  const cfg = (window.FAELYN_WIDGET_CONFIG = window.FAELYN_WIDGET_CONFIG || {});
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  for (const k of Object.keys(over)) cfg[k] = isObj(over[k]) && isObj(cfg[k]) ? Object.assign({}, cfg[k], over[k]) : over[k];
+})({
+  obsWebSocket: { enabled: true, password: "my-test-password" },
+});
+```
+
+It is git-ignored and never part of a release. Without it, the browser console shows one harmless
+"file not found" line for it.
 
 **Versions** follow [semantic versioning](https://semver.org): a patch (1.0.**1**) fixes things, a minor
 version (1.**1**.0) adds features, a major version (**2**.0.0) may need changes in your settings files.
@@ -728,14 +764,14 @@ badges on its own messages).
 1. Open `setup.html` in a normal browser, **off stream** (it shows a login code).
 2. Paste the Client ID → **Connect**.
 3. On twitch.tv, logged in as the **bot account**, open the shown link and enter the code.
-4. The page shows two lines (`clientId`, `refreshToken`). Paste them into `connection.js`.
+4. The page shows two lines (`clientId`, `refreshToken`). Paste them into `config.connection.js`.
 
 The overlay then renews its login automatically every few hours. Re-run `setup.html` only if the
 overlay shows *"Twitch login expired"*. That happens if OBS wasn't opened with the overlay for
 30 days, or if the token was used in a second place (below).
 
 **Rules for the token:**
-- Never show `connection.js` on stream or send it to anyone. It gives access to the bot account's chat.
+- Never show `config.connection.js` on stream or send it to anyone. It gives access to the bot account's chat.
 - Use it in **one** running overlay only. Each renewal invalidates the previous token, so a second
   copy (another PC, or opening `overlay.html` in a browser without `?demo`) logs the other out. To
   show the list in several OBS scenes, add the same source with **Add Existing**, not a new
@@ -747,11 +783,11 @@ The settings are split into three files, each opened with any text editor (Notep
 
 | File | What it holds | Share it? |
 |---|---|---|
-| `connection.js` | `channel` (required), the Twitch login (`clientId`, `refreshToken`) and the OBS WebSocket password | **Never**: never show it on stream |
-| `features.js` | Command `shortcuts`, rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`), `languages`, starting `views`, `notes`, inbox and history, requests per viewer, task limits, reactions (`fun`), `pomodoro` | Yes |
-| `appearance.js` | `title`, `layout`, extra `windows`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
+| `config.connection.js` | `channel` (required), the Twitch login (`clientId`, `refreshToken`) and the OBS WebSocket password | **Never**: never show it on stream |
+| `config.features.js` | Command `shortcuts`, rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`, `whoCanMod`, `whoSetsRights`), `languages`, starting `views`, `notes`, inbox and history, requests per viewer, task limits, reactions (`fun`), `pomodoro` | Yes |
+| `config.appearance.js` | `title`, `layout`, extra `windows`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
 
-For a first run, only `channel` and the login lines in `connection.js` are needed. `checkmark` / `strikethrough`
+For a first run, only `channel` and the login lines in `config.connection.js` are needed. `checkmark` / `strikethrough`
 are each `true` or `false`, both on by default. Changing a setting in a settings file
 overrides what mods switched live.
 
@@ -764,7 +800,7 @@ overrides what mods switched live.
      is never a horizontal scrollbar.
    - When the list is taller than the source, it scrolls slowly down, pauses, scrolls slowly back
      up, pauses, and repeats. No scrollbar is drawn. Set the speed and pauses with `scroll` in
-     `appearance.js` (`speed` in pixels per second, default 25; `pauseSeconds`, default 3).
+     `config.appearance.js` (`speed` in pixels per second, default 25; `pauseSeconds`, default 3).
 4. Leave **Shutdown source when not visible** unchecked. Otherwise tasks typed while the source
    is hidden are missed.
 
@@ -776,7 +812,7 @@ disappears once solved.
 
 ### Styling
 
-All colors are in `appearance.js` → `colors`, as hex codes: `#RGB`, `#RRGGBB`, or with transparency
+All colors are in `config.appearance.js` → `colors`, as hex codes: `#RGB`, `#RRGGBB`, or with transparency
 `#RGBA` / `#RRGGBBAA` (`00` = invisible, `FF` = solid).
 
 | Setting | Colors |
@@ -798,7 +834,7 @@ removes the panel entirely. An invalid code shows a red notice on the overlay na
 
 ### Title
 
-The title line is always shown. `title` in `appearance.js` sets your own text, e.g. `"Study with me"`.
+The title line is always shown. `title` in `config.appearance.js` sets your own text, e.g. `"Study with me"`.
 Without one, the **default title** is the channel name with the clock, plus the live time while the
 stream is live: `KALLI_GATOR · 🕒 21:34 · 🔴 1:23:06`.
 
@@ -808,15 +844,15 @@ The streamer and admins can change it from chat:
 |---|---|---|
 | `!f-settings-title Study with me` | `!f-reglages-titre Révisions du soir` | Set the title (60 characters max) |
 | `!f-settings-title off` | `!f-reglages-titre non` | Back to the default title (channel + clock) |
-| `!f-settings-title reset` | `!f-reglages-titre défaut` | Back to the `title` in `appearance.js` |
+| `!f-settings-title reset` | `!f-reglages-titre défaut` | Back to the `title` in `config.appearance.js` |
 | `!f-settings-title` | `!f-reglages-titre` | Bot replies with the current title |
 
-A title set from chat is saved and survives OBS restarts. Editing `title` in `appearance.js` replaces
+A title set from chat is saved and survives OBS restarts. Editing `title` in `config.appearance.js` replaces
 it. Reactions (`!f-reactions-laugh`, `-applaud`, `-boo`) briefly replace the title (see [Reactions](#reactions)).
 
 ### Fonts
 
-`fonts` in `appearance.js` sets family and size separately for the **title**, **user names**,
+`fonts` in `config.appearance.js` sets family and size separately for the **title**, **user names**,
 **tasks** (also challenge and request rows) and the **pomodoro** line:
 
 ```js
@@ -840,7 +876,7 @@ Corner radius: `--radius` at the top of `overlay.html`.
 (`!f-reglages-fond …`) changes the card background's opacity (0–1, or a percentage) and colour;
 `!f-settings-scroll 40` (`!f-reglages-defilement 40`) sets the scroll speed in px/s. Both are saved and kept in presets.
 
-Preview colors without editing `appearance.js`: `overlay.html?demo&bg=1b2a3a&opacity=0.5`. Add
+Preview colors without editing `config.appearance.js`: `overlay.html?demo&bg=1b2a3a&opacity=0.5`. Add
 `&scene` to draw a striped test background, and `&blur=8` to blur it behind the panel.
 
 **Background blur is a preview-only effect.** OBS draws each source separately, so a browser

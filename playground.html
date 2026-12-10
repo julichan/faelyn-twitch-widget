@@ -12,35 +12,35 @@
   header h1 { font-size: 17px; margin: 0; margin-right: auto; }
   header h1 small { color: var(--muted); font-size: 12px; font-weight: normal; }
   header label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
-  body { padding-bottom: 130px; }
-  main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
-  #play { flex: 1 1 auto; min-width: 0; display: flex; gap: 16px; align-items: flex-start; }
-  #play.wide { flex-direction: column; align-items: stretch; }
-  #stage { flex: none; display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
-  #frameBox { resize: both; overflow: hidden; width: 380px; height: 560px; min-width: 160px; min-height: 80px; max-width: 95vw;
-    outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 10px; }
-  #frameBox iframe, .winBox iframe { border: 0; width: 100%; height: 100%; display: block; background: transparent; }
-  .winBox { resize: both; overflow: hidden; width: 380px; height: 300px; min-width: 160px; min-height: 80px; max-width: 95vw;
-    outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 10px; }
-  #windowsBox { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-  .winWrap { display: flex; flex-direction: column; gap: 4px; }
-  #sizeRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
-  #sizeRow input { width: 72px; }
-  #chatCard { flex: 1 1 280px; min-width: 260px; display: flex; flex-direction: column; }
-  #play.tall #log { height: max(280px, calc(var(--frame-h, 560px) - 40px)); }
-  #menu { flex: 0 0 400px; max-width: 100%; position: sticky; top: 16px; max-height: calc(100vh - 150px); overflow-y: auto;
-    display: flex; flex-direction: column; gap: 8px; }
-  #tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-  #tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #inboxCount:not(:empty) { background: #e5484d; color: #fff; border-radius: 8px; padding: 0 5px; font-size: 11px; }
-  .tab:not(.on) { display: none; }
+  /* One screen: header, then the work area (testing space + right column), then the command bar. No page scroll. */
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  header { flex: none; }
+  main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
+  /* Testing space: the overlay and the extra windows, each moved by its title bar, resized by its corner. */
+  #stage { flex: 1; min-width: 0; position: relative; overflow: auto; border: 1px dashed var(--line); border-radius: 10px;
+    background: radial-gradient(circle, #ffffff10 1px, transparent 1px) 0 0 / 20px 20px; }
+  #stage.dragging iframe { pointer-events: none; }
+  .obj { position: absolute; display: flex; flex-direction: column; }
+  .obj .cap { display: flex; gap: 8px; align-items: baseline; padding: 2px 8px; font-size: 12px; color: var(--muted); cursor: grab;
+    user-select: none; background: #ffffff0d; border-radius: 6px 6px 0 0; white-space: nowrap; }
+  .obj .cap b { color: var(--text); font-weight: 600; }
+  .obj.drag .cap { cursor: grabbing; }
+  .frameBox { resize: both; overflow: hidden; width: 380px; height: 560px; min-width: 160px; min-height: 80px;
+    outline: 1px dashed var(--line); outline-offset: 0; }
+  .frameBox iframe { border: 0; width: 100%; height: 100%; display: block; background: transparent; }
+  .winBox { height: 300px; }
+  #stageHint { position: absolute; left: 10px; bottom: 6px; margin: 0; pointer-events: none; }
+  /* Right column: the control panel, then the chat. */
+  #side { flex: 0 0 400px; max-width: 45%; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  #menu { flex: 3 1 0; min-height: 0; display: flex; flex-direction: column; }
+  #chatCard { flex: 2 1 0; min-height: 0; display: flex; flex-direction: column; }
+  #log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
   .card h2 small { text-transform: none; letter-spacing: 0; }
-  @media (max-width: 1000px) {
-    main { flex-direction: column; align-items: stretch; }
-    #menu { position: static; max-height: none; flex-basis: auto; }
-  }
+  #panel { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: #17151f; }
+  @media (max-width: 900px) { #side { flex-basis: 320px; } }
   /* Command bar */
-  #cmdbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(22, 20, 32, .97); border-top: 1px solid var(--line);
+  #cmdbar { flex: none; position: relative; z-index: 50; background: rgba(22, 20, 32, .97); border-top: 1px solid var(--line);
     box-shadow: 0 -6px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(6px); }
   #cmdguide { position: relative; max-width: 1100px; margin: 0 auto; padding: 8px 16px 10px; }
   .cg-guide { position: absolute; left: 16px; right: 16px; bottom: 100%; margin-bottom: 8px; max-height: 55vh; overflow-y: auto; display: none;
@@ -76,7 +76,6 @@
   .cg-exb small { color: var(--muted); font-size: 11px; }
   .card { background: var(--card); border-radius: 10px; padding: 10px 12px; }
   .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-  #log { height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
   #log .line { overflow-wrap: anywhere; }
   #log .who { font-weight: 700; }
   #log .bot .who { color: var(--accent); }
@@ -94,62 +93,45 @@
 <body>
   <header>
     <h1>Faelyn Twitch Widget — Playground <small id="version"></small></h1>
-    <label>Language <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="en,fr" selected>English + Français</option></select></label>
-    <label>Background opacity <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.78"></label>
-    <label>Behind <select id="scene"><option value="stripes">test stripes</option><option value="none">nothing</option></select></label>
-    <button id="newStream" title="Thanks view: start counting a new stream">New stream</button>
-    <button id="reset">Reset everything</button>
+    <label><span data-t="uiLang"></span> <select id="uiLang"><option value="en">English</option><option value="fr">Français</option></select></label>
+    <label><span data-t="widgetLangs"></span> <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="en,fr" selected>English + Français</option></select></label>
+    <label><span data-t="opacity"></span> <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.78"></label>
+    <label><span data-t="behind"></span> <select id="scene"><option value="stripes" data-t="stripes"></option><option value="none" data-t="nothing"></option></select></label>
+    <button id="newStream" data-t="newStream"></button>
+    <button id="reset" data-t="reset"></button>
   </header>
   <main>
-    <!-- The overlay with the chat log beside it (tall card) or under it (wide card). -->
-    <div id="play" class="tall">
-      <div id="stage">
-        <div id="sizeRow">
-          <span>Card</span><input type="number" id="cardW" min="160" max="1920" title="Width"> × <input type="number" id="cardH" min="80" max="1080" title="Height"> px
-          <select id="preset"><option value="">Presets…</option><option value="380x600">Tall · 380 × 600</option><option value="420x900">Tall XL · 420 × 900</option>
-            <option value="900x300">Wide strip · 900 × 300</option><option value="300x420">Small · 300 × 420</option></select>
-        </div>
-        <div id="frameBox"><iframe id="overlay"></iframe></div>
-        <span class="hint">Drag the bottom-right corner to resize, like changing the OBS source's Width × Height.</span>
-        <div id="windowsBox"></div>
-      </div>
+    <!-- Testing space: the overlay (and extra windows) as OBS sources, movable and resizable. -->
+    <div id="stage">
+      <div class="obj" id="mainObj"><div class="cap"><b data-t="mainOverlay"></b><span class="size"></span></div>
+        <div class="frameBox" id="frameBox"><iframe id="overlay"></iframe></div></div>
+      <span class="hint" id="stageHint" data-t="resizeHint"></span>
+    </div>
+    <!-- Right column: the real control panel (control.html, its command bar is the one below), then the chat. -->
+    <div id="side">
+      <aside id="menu" class="card">
+        <h2><span data-t="panel"></span> <small data-t="panelSmall"></small></h2>
+        <iframe id="panel" title="Control panel"></iframe>
+      </aside>
       <div class="card" id="chatCard">
-        <h2>Chat</h2>
+        <h2 data-t="chat"></h2>
         <div id="log"></div>
-        <p class="hint">Nothing is sent to Twitch and your real list isn't touched. The state is kept while this tab is open.
-          Pomodoro durations can be as short as 0.1 min here to watch phases switch.</p>
+        <p class="hint" data-t="chatHint"></p>
       </div>
     </div>
-    <!-- Control panel sections, one at a time. -->
-    <aside id="menu">
-      <nav id="tabs">
-        <button data-tab="inbox">Inbox <span id="inboxCount"></span></button>
-        <button data-tab="history">Chat history</button>
-        <button data-tab="notes">Notes</button>
-        <button data-tab="presets">Presets</button>
-        <button data-tab="layout">Layout</button>
-      </nav>
-      <div class="card tab" data-tab="inbox"><h2>Inbox <small>(streamer only, in the control panel)</small></h2><div id="inboxBox"></div></div>
-      <div class="card tab" data-tab="history"><h2>Chat history</h2><div id="historyBox"></div></div>
-      <div class="card tab" data-tab="notes"><h2>Notes <small>(as in the control panel)</small></h2><div id="notesBox"></div></div>
-      <div class="card tab" data-tab="presets"><h2>Presets</h2><div id="presetBox"></div></div>
-      <div class="card tab" data-tab="layout"><h2>Layout <small>(drag, as in the control panel)</small></h2><div id="layoutBox"></div></div>
-    </aside>
   </main>
-  <!-- Command bar, over the page: guidance opens above it while typing. -->
+  <!-- Command bar, last on the page: guidance opens above it while typing. -->
   <div id="cmdbar"><div id="cmdguide"></div></div>
   <script src="version.js"></script>
-  <script src="connection.js"></script>
-  <script src="features.js"></script>
-  <script src="appearance.js"></script>
+  <script src="config.connection.js"></script>
+  <script src="config.features.js"></script>
+  <script src="config.appearance.js"></script>
+  <!-- Optional, never published: local test overrides (see README → Test overrides). -->
+  <script src="config.test.js"></script>
   <script src="lang.js"></script>
   <script src="commands.js"></script>
   <script src="commandexamples.js"></script>
   <script src="commandguide.js"></script>
-  <script src="layouteditor.js"></script>
-  <script src="inboxui.js"></script>
-  <script src="presetui.js"></script>
-  <script src="notesui.js"></script>
   <script src="playground.js"></script>
 </body>
 </html>

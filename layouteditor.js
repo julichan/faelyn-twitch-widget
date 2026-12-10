@@ -116,7 +116,7 @@ window.FaelynLayoutEditor = (container, opts) => {
     return c;
   }
 
-  // Window picker, then (extra window) its views, title, pomodoro and delete.
+  // Window picker, the window's views, then (extra window) its title, pomodoro and delete.
   function renderWindows() {
     if (pendingSel && wins()[pendingSel]) { sel = pendingSel; pendingSel = null; }
     if (sel && !wins()[sel]) sel = "";
@@ -126,18 +126,23 @@ window.FaelynLayoutEditor = (container, opts) => {
       b.onclick = () => { sel = n; render(); };
       winBtns.append(b);
     }
-
+    // Views of the selected window: the main one's with !f-<view>-config on|off, an extra one's with windows-views.
     const c = cur();
-    if (!c.win) return;
     const row = el("div", "le-row");
     row.append(el("span", "", T.views));
     for (const v of VIEWS) {
       const on = !!c.views[v];
       const t = el("span", "le-tog" + (on ? "" : " off"), T[v]);
-      t.onclick = () => opts.send(`windows-views ${sel} ${on ? "-" : "+"}${v}`);
+      t.onclick = () => opts.send(sel ? `windows-views ${sel} ${on ? "-" : "+"}${v}`
+        : v === "pomo" ? `pomo-config graphic ${on ? "off" : "on"}` : `${v}-config ${on ? "off" : "on"}`);
       row.append(t);
     }
     root.append(row);
+    // Optional lines for the selected window (the control panel: main = OBS source and features, extra = a note).
+    const info = opts.windowInfo && opts.windowInfo(sel);
+    if (info) root.append(info);
+
+    if (!c.win) return;
     const row2 = el("div", "le-row");
     const titleOn = !!c.win.title;
     const tb = el("button", "", `${T.title}: ${titleOn ? T.on : T.offWord}`);
@@ -277,5 +282,6 @@ window.FaelynLayoutEditor = (container, opts) => {
       state = s;
       render();
     },
+    refresh() { render(); },
   };
 };

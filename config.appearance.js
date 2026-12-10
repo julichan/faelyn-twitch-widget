@@ -29,7 +29,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   viewSwitchDelaySeconds: 1,
   viewHoldSeconds: 8,
 
-  // Seconds between overlay language switches (only when several languages are enabled in features.js).
+  // Seconds between overlay language switches (only when several languages are enabled in config.features.js).
   languageSwitchSeconds: 3,
 
   // How finished tasks look; each can be on or off, both together is fine.

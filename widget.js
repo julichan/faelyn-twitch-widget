@@ -141,7 +141,7 @@
     pomo: () => state.pomo, remaining: (now) => pomoRemaining(now), fmtTime: (ms) => fmtTime(ms), ui: (k) => ui(k),
     style: () => pomoStyle(),
   });
-  // Pomodoro graphic style: !f-pomo-config style …, else appearance.js pomodoroStyle.
+  // Pomodoro graphic style: !f-pomo-config style …, else config.appearance.js pomodoroStyle.
   const pomoStyle = () => {
     const s = state.pomoStyle || cfg.pomodoroStyle;
     return pomoView.STYLES.includes(s) ? s : "ring";
@@ -248,7 +248,7 @@
     return { count, direction: l && l.direction === "columns" ? "columns" : "rows", sizes: normSizes(l && l.sizes, count), assign };
   }
 
-  // Extra windows (appearance.js windows, or !f-windows-…): { name: { views: [..], layout, title, pomo } }.
+  // Extra windows (config.appearance.js windows, or !f-windows-…): { name: { views: [..], layout, title, pomo } }.
   const MAX_WINDOWS = 6;
   const WIN_NAME = /^[a-z0-9][a-z0-9_-]{0,19}$/;
   function cfgWindows() {
@@ -375,19 +375,63 @@
     return t.replace(/\{(\w+)\}/g, (_, k) => (k === "p" ? PREFIX : vars && k in vars ? String(vars[k]) : ""));
   }
 
-  const adminUsers = new Set((cfg.whoCanAdmin || []).map((u) => String(u).toLowerCase().replace(/^@/, "").trim()).filter(Boolean));
+  // Rights: admins and mods from config.features.js (fixed) plus those added live (state.rights, kept in OBS).
+  const loginList = (list) => [...new Set((Array.isArray(list) ? list : []).map((u) => String(u).toLowerCase().replace(/^@/, "").trim()).filter(Boolean))];
+  const adminUsers = new Set(loginList(cfg.whoCanAdmin));
+  const cfgModUsers = new Set(loginList(cfg.whoCanMod));
+  const LOGIN = /^[a-z0-9_]{1,25}$/;
+  state.rights = { admins: loginList((state.rights || {}).admins), mods: loginList((state.rights || {}).mods), by: (state.rights || {}).by || null };
+  const rightsBy = () => (state.rights.by || cfg.whoSetsRights) === "admins" ? "admins" : "streamer";
+  const isAdminLogin = (login) => adminUsers.has(login) || state.rights.admins.includes(login);
+  const isModLogin = (login) => cfgModUsers.has(login) || state.rights.mods.includes(login);
 
   function roleOf(msg) {
     const b = msg.badges;
     const broadcaster = b.has("broadcaster") || (auth.broadcasterId && msg.userId === auth.broadcasterId);
-    const admin = !!broadcaster || adminUsers.has(msg.login);
-    const mod = admin || b.has("moderator");
+    const admin = !!broadcaster || isAdminLogin(msg.login);
+    const mod = admin || b.has("moderator") || isModLogin(msg.login);
     const vip = mod || b.has("vip");
     const sub = mod || b.has("subscriber") || b.has("founder");
     return { broadcaster: !!broadcaster, admin, mod, vip, sub };
   }
 
   const allowedUsers = new Set((cfg.allowedUsers || []).map((u) => String(u).toLowerCase().replace(/^@/, "").trim()).filter(Boolean));
+
+  // !f-settings-admins / -mods [add|remove <login>], !f-settings-rights [streamer|admins].
+  function rightsCommand(arg, role, lang, reply) {
+    if (!role.admin) return;
+    const toks = arg.split(/\s+/).filter(Boolean);
+    const kind = normArg(toks[0] || "");
+    const ui = P(lang).ui;
+    const show = (key) => {
+      const cfgSet = key === "admins" ? adminUsers : cfgModUsers;
+      const all = [...cfgSet, ...state.rights[key].filter((u) => !cfgSet.has(u))];
+      return reply(key === "admins" ? "adminsList" : "modsList", { list: all.join(", ") || ui.rightsNone });
+    };
+    if (kind === "rightsArg") {
+      const v = normArg(toks[1] || "");
+      if (v === "streamerArg" || v === "adminsArg") {
+        if (!role.broadcaster) return reply("rightsDenied", { who: ui.rights_streamer });
+        state.rights.by = v === "adminsArg" ? "admins" : "streamer";
+        changed();
+      }
+      return reply("rightsByState", { who: ui["rights_" + rightsBy()] });
+    }
+    const key = kind === "adminsArg" ? "admins" : "mods";
+    const op = normArg(toks[1] || "");
+    const login = String(toks[2] || "").toLowerCase().replace(/^@/, "");
+    if (op !== "add" && op !== "remove") return show(key);
+    if (!(role.broadcaster || (rightsBy() === "admins" && role.admin))) return reply("rightsDenied", { who: ui["rights_" + rightsBy()] });
+    if (!LOGIN.test(login)) return show(key);
+    const list = state.rights[key];
+    if (op === "add") { if (!list.includes(login)) list.push(login); }
+    else {
+      if ((key === "admins" ? adminUsers : cfgModUsers).has(login)) return reply("rightsFromConfig", { login });
+      state.rights[key] = list.filter((u) => u !== login);
+    }
+    changed();
+    return show(key);
+  }
 
   function canUse(role, login) {
     if (role.mod || allowedUsers.has(login)) return true;
@@ -524,6 +568,7 @@
       const cur = forReactions ? state.funWho || fun.whoCanUse || "everyone" : state.whoCanUse || cfg.whoCanUse || "everyone";
       return reply(forReactions ? "reactAccessState" : "accessState", { who: P(lang).ui["who_" + (WHO.includes(cur) ? cur : "everyone")] });
     }
+    if (cmd === "rights") return rightsCommand(arg, role, lang, reply);
     if (cmd === "background") {
       if (!role.admin) return;
       for (const tok of arg.split(/\s+/).filter(Boolean)) {
@@ -854,6 +899,8 @@
   let seenDirty = false;
 
   function trackMessage(msg, text) {
+    // Inbox and history both off: nothing to do (no work per chat message).
+    if (!historyOn() && !inboxOn()) return;
     if (msg.panel || !text || sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
     if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
     const entry = { id: msg.id, at: Date.now(), userId: msg.userId, login: msg.login, name: msg.name || msg.login, color: msg.color || "", text: text.slice(0, 500) };
@@ -903,6 +950,7 @@
   }
 
   function historyQuery(q) {
+    if (!historyOn()) return [];
     const words = String(q.text || "").toLowerCase().trim();
     const user = String(q.user || "").toLowerCase().replace(/^@/, "").trim();
     const out = history.filter((m) => (!words || m.text.toLowerCase().includes(words)) &&
@@ -1745,7 +1793,7 @@
       funSound: funSound(),
       smileys: smileyMode(),
       mentions: mentionsOn(),
-      inbox: state.inbox,
+      inbox: inboxOn() ? state.inbox : [],
       inboxOn: inboxOn(),
       historyOn: historyOn(),
       presets: state.presets,
@@ -1765,6 +1813,7 @@
       windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
       pomoWin: state.pomoWin || "",
       pomoStyle: pomoStyle(),
+      rights: { by: rightsBy(), admins: state.rights.admins, mods: state.rights.mods, cfgAdmins: [...adminUsers], cfgMods: [...cfgModUsers] },
       challenges: state.challenges.map((c, i) => ({
         n: i + 1, name: c.name, join: c.join, self: c.self,
         people: Object.keys(c.scores).filter((id) => users[id])
@@ -2340,6 +2389,8 @@
         badges: new Set(u.badges || []), text: String(m.text || "") }).catch((e) => console.error(e));
     } else if (m.fw === "panel") {
       runPanelCommand(m.cmd);
+    } else if (m.fw === "hello") {
+      schedulePanelState();
     } else if (m.fw === "presetImport") {
       window.parent.postMessage({ fw: "presetImported", reqId: m.reqId, result: presetImport(m.text) }, "*");
     } else if (m.fw === "notes") {

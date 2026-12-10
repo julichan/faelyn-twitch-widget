@@ -31,7 +31,7 @@
   .block h3 small { color: var(--muted); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #conn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--card); font-size: 12px; }
   #conn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #langSel { flex: none; font-size: 11px; padding: 1px 3px; }
+  #langSel, #panelLangSel { flex: none; font-size: 11px; padding: 1px 3px; }
   #sceneName { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   #conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
   #conn.ok i { background: var(--ok); }
@@ -50,12 +50,13 @@
   .muted { color: var(--muted); }
   #toast { position: fixed; left: 8px; right: 8px; bottom: 64px; z-index: 60; background: #000c; padding: 6px 8px; border-radius: 6px; display: none; }
   label.chk { display: flex; gap: 4px; align-items: center; }
+  #tabs button[hidden] { display: none; }
   /* Windows tab */
-  .win { gap: 5px; }
-  .obs { font-size: 12px; }
-  .obs.ok { color: var(--ok); } .obs.warn { color: var(--warn); } .obs.bad { color: var(--bad); }
   .chips { display: flex; flex-wrap: wrap; gap: 3px; }
   .chips button { font-size: 11px; padding: 1px 7px; border-radius: 10px; }
+  .chips .lock { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
+  .obs { font-size: 12px; }
+  .obs.ok { color: var(--ok); } .obs.warn { color: var(--warn); } .obs.bad { color: var(--bad); }
   /* Command bar (commandguide.js) */
   #cmdbar { flex: none; position: relative; border-top: 1px solid var(--line); background: #1d1a29; }
   #cmdguide { padding: 6px; }
@@ -89,36 +90,20 @@
 <body>
   <!-- One column: status and tabs on top, the chosen tab in the middle, the command bar at the bottom. -->
   <div id="top">
-    <div id="conn"><i></i><span id="connText"></span><small id="sceneName"></small><select id="langSel"></select></div>
+    <div id="conn"><i></i><span id="connText"></span><small id="sceneName"></small><select id="panelLangSel"></select><select id="langSel"></select></div>
     <nav id="tabs">
-      <button data-tab="layout"><span class="ic">▦</span><span class="lb" data-t="layout"></span></button>
-      <button data-tab="windows"><span class="ic">🪟</span><span class="lb" data-t="tabWindows"></span><b class="badge" id="winBadge"></b></button>
+      <button data-tab="windows"><span class="ic">🪟</span><span class="lb" data-t="tabWindows"></span></button>
       <button data-tab="inbox"><span class="ic">✉</span><span class="lb" data-t="inbox"></span><b class="badge" id="inboxBadge"></b></button>
       <button data-tab="history"><span class="ic">🕘</span><span class="lb" data-t="history"></span></button>
-      <button data-tab="notes"><span class="ic">📝</span><span class="lb" data-t="notes"></span></button>
       <button data-tab="presets"><span class="ic">💾</span><span class="lb" data-t="presets"></span></button>
       <button data-tab="mod"><span class="ic">🛡</span><span class="lb" data-t="moderation"></span></button>
+      <button data-tab="admin"><span class="ic">🔑</span><span class="lb" data-t="admin"></span></button>
     </nav>
   </div>
 
   <main id="content">
-    <section class="tab" data-tab="layout">
-      <div class="block"><h3><span data-t="layout"></span><small id="layoutSmall"></small></h3><div id="layoutBox"></div></div>
-    </section>
-
     <section class="tab" data-tab="windows">
-      <div class="block" id="sizeBox"><h3><span data-t="mainCard"></span><small id="sizeSource"></small></h3>
-        <div class="row" id="mainObs"></div>
-        <div class="row"><input type="number" id="cardW" min="100" max="3840" title="width"><span class="muted">×</span>
-          <input type="number" id="cardH" min="60" max="2160" title="height"><button id="sizeApply" data-t="apply"></button><button id="sizeFind" data-t="find"></button></div>
-        <div class="row"><button class="preset" data-w="380" data-h="600" data-t="presetTall"></button><button class="preset" data-w="420" data-h="900" data-t="presetTallXl"></button>
-          <button class="preset" data-w="900" data-h="300" data-t="presetWide"></button></div>
-      </div>
-      <div id="winList"></div>
-      <div class="block"><h3><span data-t="newWindow"></span></h3>
-        <div class="row"><input type="text" id="winName" maxlength="20"><button id="winAdd" data-t="add"></button></div>
-        <div class="row muted" data-t="newWindowHint"></div>
-      </div>
+      <div class="block"><h3><span data-t="tabWindows"></span></h3><div class="muted" id="layoutWait" data-t="layoutWait"></div><div id="layoutBox"></div></div>
     </section>
 
     <section class="tab" data-tab="inbox">
@@ -127,20 +112,32 @@
     <section class="tab" data-tab="history">
       <div class="block"><h3><span data-t="history"></span></h3><div id="historyBox"></div></div>
     </section>
-    <section class="tab" data-tab="notes">
-      <div class="block"><h3><span data-t="notes"></span><small id="notesSmall"></small></h3><div id="notesBox"></div></div>
-    </section>
     <section class="tab" data-tab="presets">
       <div class="block"><h3><span data-t="presets"></span><small id="presetCount"></small></h3><div id="presetBox"></div></div>
     </section>
     <section class="tab" data-tab="mod">
-      <div class="block"><h3><span data-t="moderation"></span><small id="taskCount"></small></h3>
+      <div class="block"><h3><span data-t="tasks"></span><small id="taskCount"></small></h3>
         <div class="row"><button id="mClean" data-t="cleanDone"></button><button id="mReset" data-t="resetTasks"></button></div>
-        <div class="row"><button id="mCheck" data-t="checkmark"></button><button id="mStrike" data-t="strike"></button><button id="mReactions" data-t="reactions"></button><button id="mSounds" data-t="sounds"></button></div>
+        <div class="row"><button id="mCheck" data-t="checkmark"></button><button id="mStrike" data-t="strike"></button></div>
+      </div>
+      <div class="block"><h3><span data-t="reactions"></span></h3>
         <div class="row"><span class="muted" data-t="smileys"></span><select id="mSmileys"><option value="only" data-t="smOnly"></option>
-          <option value="any" data-t="smAny"></option><option value="off" data-t="smOff"></option></select>
-          <button id="mMentions" data-t="mentions"></button></div>
+          <option value="any" data-t="smAny"></option><option value="off" data-t="smOff"></option></select></div>
+      </div>
+    </section>
+    <section class="tab" data-tab="admin">
+      <div class="block"><h3><span data-t="thanks"></span></h3>
         <div class="row"><button id="mThanksReset" data-t="thanksReset"></button></div>
+      </div>
+      <div class="block"><h3><span data-t="rights"></span></h3>
+        <div class="row"><span class="muted" data-t="rightsBy"></span><select id="mRightsBy"><option value="streamer" data-t="rightsStreamer"></option>
+          <option value="admins" data-t="rightsAdmins"></option></select></div>
+        <div class="row"><b data-t="admins"></b><span class="muted" data-t="adminsHint"></span></div>
+        <div class="chips" id="mAdmins"></div>
+        <div class="row"><input type="text" id="mAdminName" maxlength="25"><button id="mAdminAdd" data-t="add"></button></div>
+        <div class="row"><b data-t="mods"></b><span class="muted" data-t="modsHint"></span></div>
+        <div class="chips" id="mMods"></div>
+        <div class="row"><input type="text" id="mModName" maxlength="25"><button id="mModAdd" data-t="add"></button></div>
       </div>
     </section>
   </main>
@@ -149,14 +146,15 @@
   <div id="cmdbar"><div id="cmdguide"></div></div>
   <div id="toast"></div>
   <script src="version.js"></script>
-  <script src="connection.js"></script>
-  <script src="features.js"></script>
-  <script src="appearance.js"></script>
+  <script src="config.connection.js"></script>
+  <script src="config.features.js"></script>
+  <script src="config.appearance.js"></script>
+  <!-- Optional, never published: local test overrides (see README → Test overrides). -->
+  <script src="config.test.js"></script>
   <script src="obsbridge.js"></script>
   <script src="layouteditor.js"></script>
   <script src="inboxui.js"></script>
   <script src="presetui.js"></script>
-  <script src="notesui.js"></script>
   <script src="lang.js"></script>
   <script src="commands.js"></script>
   <script src="commandexamples.js"></script>

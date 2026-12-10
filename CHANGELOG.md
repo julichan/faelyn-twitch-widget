@@ -3,6 +3,46 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.0.0 — 2026-12-10
+
+**Settings files renamed** (when updating, rename your own copies the same way):
+`connection.js` → `config.connection.js`, `features.js` → `config.features.js`,
+`appearance.js` → `config.appearance.js`.
+
+**Control panel**
+- The Layout and Windows tabs are merged into one 🪟 Windows tab: pick a window and edit its layout, as in
+  the playground. The main window also shows its OBS source (status, size, Show / Hide); an extra window
+  gets its views, title, pomodoro bar, 🗑 and layout. The tab says when it waits for the overlay connection.
+- The card-size section (Width × Height, presets) is removed: set the size in the OBS source's properties.
+- The Notes tab is removed: notes are edited with the `!f-notes-…` commands.
+
+**Playground**
+- The right-hand column is now the real control panel (`control.html`, driving the playground's overlay),
+  instead of copies of its sections; the playground's command bar replaces the panel's. The notes editor
+  (`notesui.js`) is removed.
+- A "Display language" switch (the playground's texts, its panel and command bar), separate from the
+  widget languages. The card-size fields and presets above the overlay are removed (drag its corner).
+- One-screen layout: a testing space where the overlay and extra windows are moved by their title bar and
+  resized by their corner, the control panel with the chat under it on the right, and the command bar at
+  the bottom with nothing under it.
+- The main window has its Views and Features switches in the Windows tab, like extra windows' views
+  (pomodoro timer, inbox, inbox questions, chat history, reactions, sounds, streamer mentions).
+- A 🖥 panel language selector (this dock only; Auto = the widget's first language), separate from the
+  🌐 widget languages. The command bar's own texts follow it.
+- The Inbox and Chat history tabs disappear while those features are off, and the overlay skips their
+  work (no per-message tracking, no inbox sent to the panel, history searches answer nothing).
+- The 🛡 Moderation tab is grouped into Tasks and Reactions; a new 🔑 Admin tab holds Thanks (reset)
+  and Rights.
+
+**Rights**
+- Admins and mods can be added / removed live: `!f-settings-admins add|remove <login>`,
+  `!f-settings-mods add|remove <login>`, or the control panel. New settings in `config.features.js`:
+  `whoCanMod` (mods without the Twitch badge) and `whoSetsRights` (`"streamer"` or `"admins"`; live:
+  `!f-settings-rights`, streamer only).
+
+**Testing**
+- Optional `config.test.js` (git-ignored, never in a release) overrides any setting for local tests.
+
 ## 1.0.0 — 2026-12-10
 
 First versioned release.

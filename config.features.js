@@ -16,7 +16,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
 
   // Enabled languages ("en", "fr", or any added in lang.js). Their command words work (English ones
   // always do); the bot replies in the language of the command used (see replyInFirstLanguage). With several, the overlay texts switch between them
-  // (speed: languageSwitchSeconds in appearance.js).
+  // (speed: languageSwitchSeconds in config.appearance.js).
   // Mods change the list live with !f-lang en fr / !f-langue fr en (the first is the default).
   languages: ["en", "fr"],
 
@@ -38,6 +38,14 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // commands without being listed here.
   whoCanAdmin: [],
 
+  // People who get the moderator commands without the Twitch mod badge: Twitch login names.
+  whoCanMod: [],
+
+  // Who may add / remove admins and mods live (control panel, !f-settings-admins / -mods add|remove <login>):
+  // "streamer" (only the streamer) | "admins" (the streamer and admins). People listed above stay whatever
+  // is done live. Only the streamer can change this live (!f-settings-rights streamer|admins).
+  whoSetsRights: "streamer",
+
   // Views shown in the list area. Streamer/admins switch them live with !f-<view>-config on|off (e.g. !f-tasks-config on).
   // tasks: co-work task list. challenges: points per challenge. requests: viewers' requests to the
   // streamer (turns itself on when someone sends !f-requests-add, off when the last one is handled).
@@ -45,7 +53,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // chat: the latest chat messages (see chatView below).
   // notes: a Markdown note written by the streamer/admins (see notes below).
   // pomodoro: the pomodoro as an animated ring (instead of the line at the bottom); one window only.
-  // With several on, they alternate (or share the areas set in appearance.js → layout).
+  // With several on, they alternate (or share the areas set in config.appearance.js → layout).
   // All off (default): only the title line (custom title and/or pomodoro) is shown, and viewer
   // commands of a hidden view are ignored.
   // groupChallengesBy: "challenge" (each challenge, users ranked by points) | "user" (each user, their challenges).

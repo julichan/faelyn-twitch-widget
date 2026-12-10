@@ -4,10 +4,20 @@
   const cfg = window.FAELYN_WIDGET_CONFIG || {};
   const params = new URLSearchParams(location.search);
   const DEMO = params.has("demo");
-  // The panel speaks the widget's first language (remembered from the overlay), unless ?lang= says otherwise.
+  // control.html?playground: inside the playground page, talking to its overlay through the page (no OBS),
+  // without the command bar (the playground has its own).
+  const PLAYGROUND = params.has("playground") && window.parent !== window;
+  // Panel display language: ?lang=, else the one picked in the panel (🖥), else "auto" = the widget's first
+  // language (remembered from the overlay). The 🌐 selector is something else: the widget's languages.
+  const PANEL_LANGS = ["en", "fr"];
   let savedLang = "";
-  try { savedLang = localStorage.getItem("faelyn-panel-lang") || ""; } catch (e) { /* not kept */ }
-  const first = params.get("lang") || savedLang || (Array.isArray(cfg.languages) ? cfg.languages[0] : "en");
+  let panelChoice = "auto";
+  try {
+    savedLang = localStorage.getItem("faelyn-panel-lang") || "";
+    panelChoice = localStorage.getItem("faelyn-panel-ui-lang") || "auto";
+  } catch (e) { /* not kept */ }
+  if (!PANEL_LANGS.includes(panelChoice)) panelChoice = "auto";
+  const first = params.get("lang") || (panelChoice !== "auto" ? panelChoice : "") || savedLang || (Array.isArray(cfg.languages) ? cfg.languages[0] : "en");
   const lang = first === "fr" ? "fr" : "en";
 
   const TEXT = {
@@ -23,23 +33,29 @@
       sounds: "Reaction sounds", reactions: "Reactions", smileys: "Smileys in chat", mentions: "Streamer mentions", smOnly: "only-smiley messages",
       smAny: "any message with one", smOff: "off", sure: "Sure?", join: "Join", self: "Own pts", none: "None", nobody: "Nobody yet",
       connected: "Connected to the overlay", waiting: "Connected to OBS, waiting for the overlay…",
-      connecting: "Connecting to OBS…", disabled: "Set obsWebSocket.enabled and password in connection.js",
-      badPassword: "OBS refused the password (connection.js → obsWebSocket.password)", notConnected: "Not connected",
+      connecting: "Connecting to OBS…", disabled: "Set obsWebSocket.enabled and password in config.connection.js",
+      badPassword: "OBS refused the password (config.connection.js → obsWebSocket.password)", notConnected: "Not connected",
       demo: "Demo mode: buttons only show the command", idle: "Ready", done: "Session done", paused: "paused",
       noTitle: "(default: channel + clock)", openTasks: "{open} open · {done} done", thanks: "Thanks",
       chat: "Chat", layout: "Layout", inbox: "Inbox", history: "Chat history", presets: "Presets", thanksReset: "Reset attendance counts",
       cardSize: "Card size (OBS source)", apply: "Apply", find: "Find again", presetTall: "Tall 380×600", presetTallXl: "Tall XL 420×900",
-      presetWide: "Wide strip 900×300", sourceNone: "overlay source not found: set obsWebSocket.sourceName in connection.js",
+      presetWide: "Wide strip 900×300", sourceNone: "overlay source not found: set obsWebSocket.sourceName in config.connection.js",
       sourceSearching: "looking for the overlay source…", sizeDone: "Card resized", sizeFailed: "OBS refused: {error}", thanksInfo: "Thanks: {present} subscriber(s) and {followers} follower(s) here this stream, {known} known · {live}{note}",
       followersNoScope: " · followers not counted: run setup.html again",
-      langTitle: "Widget languages (the first one is the default)",
+      langTitle: "Widget languages: what viewers see and the chat command words (the first one is the default)",
+      panelLangTitle: "Control panel language (only this panel)", auto: "Auto",
       tabLive: "Live", tabDisplay: "Display", tabWindows: "Windows", mainCard: "Main card", newWindow: "New window",
       newWindowHint: "Letters, digits, - or _. With the OBS connection, its browser source is added to the current scene.",
       obsInScene: "✔ in the scene", obsHidden: "hidden in the scene", obsOtherScene: "not in this scene", obsMissing: "no OBS source",
       obsUnknown: "OBS not connected", showSrc: "Show", hideSrc: "Hide", addObs: "Add to OBS", titleOnOff: "Title", pomoLine: "Pomodoro line",
       you: "you", pomoNowhere: "Pomodoro hidden", pomoGraphicIn: "Graphic in {where}", pomoLineIn: "Line in {where}", mainWhere: "the main card",
       winWhere: "window {name}", noWindows: "No extra window yet.", resized: "Resized",
-      live: "live", offline: "offline (not counting)",
+      live: "live", offline: "offline (not counting)", playground: "Playground: this panel drives the overlay on the left", admin: "Admin", extraWinNote: "Check main window setting for control",
+      features: "Features", pomoEnabled: "Pomodoro timer", inboxQuestions: "Inbox questions", on: "On", off: "Off",
+      rights: "Rights", rightsBy: "Who can change admins and mods", rightsStreamer: "Streamer only", rightsAdmins: "Streamer and admins",
+      admins: "Admins", mods: "Mods", adminsHint: "(streamer rights)", modsHint: "(mod commands without the Twitch badge)",
+      loginPh: "Twitch login", fromCfg: "in config.features.js", removeX: "Remove {login}",
+      layoutWait: "The window and layout controls appear once the panel is connected to the overlay (OBS open, overlay source loaded).",
     },
     fr: {
       title: "Titre", set: "Valider", remove: "Retirer", titleDefault: "Par défaut (chaîne + horloge)", fromConfig: "Celui de config", views: "Vues", tasks: "Tâches",
@@ -54,24 +70,31 @@
       smOnly: "messages de smileys seuls", smAny: "tout message avec un smiley", smOff: "désactivés", sure: "Sûr ?", join: "Inscription",
       self: "Auto-pts", none: "Aucune", nobody: "Personne", connected: "Connecté à l'overlay",
       waiting: "Connecté à OBS, en attente de l'overlay…", connecting: "Connexion à OBS…",
-      disabled: "Renseigne obsWebSocket.enabled et password dans connection.js",
-      badPassword: "OBS a refusé le mot de passe (connection.js → obsWebSocket.password)", notConnected: "Non connecté",
+      disabled: "Renseigne obsWebSocket.enabled et password dans config.connection.js",
+      badPassword: "OBS a refusé le mot de passe (config.connection.js → obsWebSocket.password)", notConnected: "Non connecté",
       demo: "Mode démo : les boutons affichent seulement la commande", idle: "Prêt", done: "Session terminée",
       paused: "en pause", noTitle: "(par défaut : chaîne + horloge)", openTasks: "{open} en cours · {done} finies", thanks: "Merci",
       chat: "Chat", layout: "Disposition", inbox: "Boîte de réception", history: "Historique du chat", presets: "Profils", thanksReset: "Remettre les présences à zéro",
       cardSize: "Taille de la carte (source OBS)", apply: "Appliquer", find: "Rechercher", presetTall: "Haute 380×600",
       presetTallXl: "Haute XL 420×900", presetWide: "Bande large 900×300",
-      sourceNone: "source de l'overlay introuvable : renseigne obsWebSocket.sourceName dans connection.js",
+      sourceNone: "source de l'overlay introuvable : renseigne obsWebSocket.sourceName dans config.connection.js",
       sourceSearching: "recherche de la source de l'overlay…", sizeDone: "Carte redimensionnée", sizeFailed: "OBS a refusé : {error}", thanksInfo: "Merci : {present} abonné(s) et {followers} follower(s) présent(s), {known} connu(s) · {live}{note}",
       followersNoScope: " · followers non comptés : relance setup.html",
-      langTitle: "Langues du widget (la première est celle par défaut)",
+      langTitle: "Langues du widget : ce que voient les viewers et les mots des commandes (la première est celle par défaut)",
+      panelLangTitle: "Langue du panneau de contrôle (ce panneau seulement)", auto: "Auto",
       tabLive: "Live", tabDisplay: "Affichage", tabWindows: "Fenêtres", mainCard: "Carte principale", newWindow: "Nouvelle fenêtre",
       newWindowHint: "Lettres, chiffres, - ou _. Avec la connexion OBS, sa source navigateur est ajoutée à la scène actuelle.",
       obsInScene: "✔ dans la scène", obsHidden: "masquée dans la scène", obsOtherScene: "pas dans cette scène", obsMissing: "pas de source OBS",
       obsUnknown: "OBS non connecté", showSrc: "Afficher", hideSrc: "Masquer", addObs: "Ajouter à OBS", titleOnOff: "Titre", pomoLine: "Ligne pomodoro",
       you: "toi", pomoNowhere: "Pomodoro masqué", pomoGraphicIn: "Graphique dans {where}", pomoLineIn: "Ligne dans {where}", mainWhere: "la carte principale",
       winWhere: "la fenêtre {name}", noWindows: "Pas encore de fenêtre en plus.", resized: "Redimensionnée",
-      live: "en live", offline: "hors live (pas de comptage)",
+      live: "en live", offline: "hors live (pas de comptage)", playground: "Playground : ce panneau pilote l'overlay à gauche", admin: "Admin",
+      extraWinNote: "Voir les réglages de la fenêtre principale pour le contrôle",
+      features: "Fonctions", pomoEnabled: "Minuteur pomodoro", inboxQuestions: "Questions (boîte)", on: "Oui", off: "Non",
+      rights: "Droits", rightsBy: "Qui peut changer admins et modos", rightsStreamer: "Le streamer seul", rightsAdmins: "Le streamer et les admins",
+      admins: "Admins", mods: "Modos", adminsHint: "(droits du streamer)", modsHint: "(commandes modo sans le badge Twitch)",
+      loginPh: "login Twitch", fromCfg: "dans config.features.js", removeX: "Retirer {login}",
+      layoutWait: "Les réglages des fenêtres et de la disposition apparaissent une fois le panneau connecté à l'overlay (OBS ouvert, source de l'overlay chargée).",
     },
   }[lang];
 
@@ -99,14 +122,9 @@
       if (!bridge || !bridge.send(m)) toast(t("notConnected"));
     },
   }) : null;
-  const notesUI = window.FaelynNotesUI ? window.FaelynNotesUI({
-    lang, container: document.getElementById("notesBox"),
-    send: (m) => {
-      if (DEMO) return toast("→ notes " + m.action + " " + (m.name || ""));
-      if (!bridge || !bridge.send(m)) toast(t("notConnected"));
-    },
-  }) : null;
-  const layoutEditor = window.FaelynLayoutEditor ? window.FaelynLayoutEditor(document.getElementById("layoutBox"), { lang, send: (c) => send(c) }) : null;
+  const layoutEditor = window.FaelynLayoutEditor
+    ? window.FaelynLayoutEditor(document.getElementById("layoutBox"), { lang, send: (c) => send(c), windowInfo: (win) => windowInfo(win) })
+    : null;
 
   // Widget languages: each one alone, and each order of two (the first is the default). Same as !f-lang.
   const LANG_NAMES = window.FAELYN_WIDGET_LANG || { en: { name: "English" }, fr: { name: "Français" } };
@@ -121,6 +139,21 @@
   }
   langSel.onchange = () => send(`lang ${langSel.value}`);
 
+  // Panel display language (this dock only): Auto follows the widget's first language.
+  const panelLangSel = $("panelLangSel");
+  panelLangSel.title = t("panelLangTitle");
+  for (const l of ["auto", ...PANEL_LANGS]) {
+    panelLangSel.append(Object.assign(document.createElement("option"), {
+      value: l, textContent: "🖥 " + (l === "auto" ? t("auto") : l.toUpperCase()), title: l === "auto" ? t("auto") : LANG_NAMES[l] ? LANG_NAMES[l].name : l,
+    }));
+  }
+  panelLangSel.value = panelChoice;
+  panelLangSel.hidden = PLAYGROUND; // the playground's "Display language" sets it
+  panelLangSel.onchange = () => {
+    try { localStorage.setItem("faelyn-panel-ui-lang", panelLangSel.value); } catch (e) { /* not kept */ }
+    location.reload();
+  };
+
   // Tabs: one section at a time (the last one is remembered).
   function showTab(name) {
     for (const el of document.querySelectorAll("#tabs button, .tab")) el.classList.toggle("on", el.dataset.tab === name);
@@ -134,10 +167,11 @@
 
   // Command bar at the bottom, with guidance above it (as in the playground); always sent as the streamer.
   const prefixOf = () => (state && state.prefix) || "!f-";
-  const guide = window.FaelynCommandGuide ? window.FaelynCommandGuide({
+  if (PLAYGROUND) $("cmdbar").hidden = true;
+  const guide = !PLAYGROUND && window.FaelynCommandGuide ? window.FaelynCommandGuide({
     container: $("cmdguide"), users: { streamer: { name: t("you"), badges: [], label: "" } }, badge: () => document.createElement("span"),
     examples: window.FAELYN_COMMAND_EXAMPLES, prefix: prefixOf, langs: () => (state && state.langs) || [lang],
-    current: () => "streamer", setCurrent: () => {}, fixedUser: true, commandsOnly: true,
+    current: () => "streamer", setCurrent: () => {}, fixedUser: true, commandsOnly: true, uiLang: () => lang,
     send: (text) => {
       const p = prefixOf();
       send(text.toLowerCase().startsWith(p) ? text.slice(p.length) : text.replace(/^!/, ""));
@@ -186,13 +220,10 @@
     return b;
   }
 
-  function setInput(id, value) {
-    const el = $(id);
-    if (document.activeElement !== el) el.value = value;
-  }
-
 
   function render() {
+    $("layoutWait").hidden = !!(state && state.layout);
+    $("layoutBox").hidden = !(state && state.layout);
     if (!state) return;
     const s = state;
     const langs = (s.langs || []).join(" ");
@@ -202,51 +233,86 @@
     }
     // The widget's first language changed: the panel follows it (reloads once in that language).
     const main = (s.langs || [])[0];
-    if (main && main !== lang && (main === "en" || main === "fr") && !params.get("lang") && !DEMO) {
+    if (main && main !== lang && PANEL_LANGS.includes(main) && panelChoice === "auto" && !params.get("lang") && !DEMO) {
       try { localStorage.setItem("faelyn-panel-lang", main); location.reload(); return; } catch (e) { /* stays as is */ }
     }
 
-    if (notesUI && s.notes) {
-      notesUI.update(s);
-      $("notesSmall").textContent = s.notes.current || "";
-    }
     if (presetUI && s.presets) {
       presetUI.update(s);
       $("presetCount").textContent = String(Object.keys(s.presets).length || "");
     }
-    if (inboxUI && s.inbox) {
-      const n = inboxUI.update(s);
+    // Inbox and chat history: their tabs (and their work in the panel) only while switched on.
+    showFeatureTab("inbox", !!s.inboxOn);
+    showFeatureTab("history", !!s.historyOn);
+    if (inboxUI && s.inbox && (s.inboxOn || s.historyOn)) {
+      const unread = inboxUI.update(s);
+      const n = s.inboxOn ? unread : 0;
       $("inboxCount").textContent = n ? `${n} ●` : "";
       $("inboxBadge").textContent = n ? String(n) : "";
-    }
-    if (layoutEditor && s.layout) {
-      layoutEditor.update(s);
-      $("layoutSmall").textContent = `${s.layout.count} · ${s.layout.sizes.map(Math.round).join("/")}`;
-    }
+    } else $("inboxBadge").textContent = "";
+    if (layoutEditor && s.layout) layoutEditor.update(s);
     $("taskCount").textContent = t("openTasks", { open: s.tasks.open, done: s.tasks.done });
-    renderWindows();
     if (guide && !guideReady) { guideReady = true; guide.refresh(); }
     $("mCheck").classList.toggle("on", !!s.check);
     $("mStrike").classList.toggle("on", !!s.strike);
-    $("mReactions").classList.toggle("on", !!s.funOn);
-    $("mReactions").disabled = !s.fun;
-    $("mSounds").classList.toggle("on", !!s.funSound);
-    $("mSounds").disabled = !s.fun || !s.funOn;
     if (document.activeElement !== $("mSmileys")) $("mSmileys").value = s.smileys || "only";
     $("mSmileys").disabled = !s.fun || !s.funOn;
-    $("mMentions").classList.toggle("on", !!s.mentions);
-    $("mMentions").disabled = !s.fun || !s.funOn;
+    renderRights(s.rights);
+  }
+
+  function showFeatureTab(name, on) {
+    const btn = document.querySelector(`#tabs button[data-tab="${name}"]`);
+    if (btn.hidden === !on) return;
+    btn.hidden = !on;
+    if (!on && btn.classList.contains("on")) showTab("windows");
+  }
+
+  // Main window's features (besides its views): [label key, is on?, command (on|off), available?].
+  const FEATURES = [
+    ["pomoEnabled", (s) => !!(s.pomo || {}).enabled, (x) => `pomo-config ${x}`],
+    ["inbox", (s) => !!s.inboxOn, (x) => `settings-inbox ${x}`],
+    ["inboxQuestions", (s) => !!(s.inboxOptions || {}).questions, (x) => `settings-inbox questions ${x}`, (s) => !!s.inboxOn],
+    ["history", (s) => !!s.historyOn, (x) => `settings-history ${x}`],
+    ["reactions", (s) => !!s.funOn, (x) => `reactions-config ${x}`, (s) => !!s.fun],
+    ["sounds", (s) => !!s.funSound, (x) => `reactions-config sounds ${x}`, (s) => !!s.fun && !!s.funOn],
+    ["mentions", (s) => !!s.mentions, (x) => `reactions-config mentions ${x}`, (s) => !!s.fun && !!s.funOn],
+  ];
+
+  // Rights: who manages them, then the admins and mods (config ones locked, live ones removable).
+  function renderRights(r) {
+    if (!r) return;
+    if (document.activeElement !== $("mRightsBy")) $("mRightsBy").value = r.by;
+    for (const [key, box, cfgList] of [["admins", "mAdmins", r.cfgAdmins], ["mods", "mMods", r.cfgMods]]) {
+      const el = $(box);
+      el.replaceChildren();
+      for (const login of cfgList) el.append(Object.assign(document.createElement("span"), { className: "lock", textContent: "🔒 " + login, title: t("fromCfg") }));
+      for (const login of r[key].filter((u) => !cfgList.includes(u))) {
+        const b = button(login + " ✕", "", (btn) => confirmClick(btn, () => send(`settings-${key} remove ${login}`)));
+        b.title = t("removeX", { login });
+        el.append(b);
+      }
+      if (!el.children.length) el.append(Object.assign(document.createElement("span"), { className: "muted", textContent: t("none") }));
+    }
+  }
+  $("mRightsBy").onchange = (e) => send(`settings-rights ${e.target.value}`);
+  for (const [key, input, btn] of [["admins", "mAdminName", "mAdminAdd"], ["mods", "mModName", "mModAdd"]]) {
+    $(input).placeholder = t("loginPh");
+    $(btn).onclick = () => {
+      const login = $(input).value.trim().toLowerCase().replace(/^@/, "");
+      if (!/^[a-z0-9_]{1,25}$/.test(login)) return toast("?");
+      send(`settings-${key} add ${login}`);
+      $(input).value = "";
+    };
+    $(input).onkeydown = (e) => { if (e.key === "Enter") $(btn).click(); };
   }
 
   let guideReady = false;
 
-  // ---- Windows tab: each window's views, title, pomodoro line, and its OBS source (scene status, size) ----
+  // ---- Windows tab: the layout editor (window picker, views, layout); the main window also shows its OBS source ----
   let obsInfo = null; // { scene, sources: { "" | window name: { name, width, height, inScene, enabled, itemId } } }
-  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat", "notes", "pomo"];
-  const viewLabel = (v) => (v === "pomo" ? t("pomodoro") : t(v));
 
   async function refreshObs() {
-    if (DEMO || !bridge || !bridge.isReady()) { renderWindows(); return; }
+    if (DEMO || PLAYGROUND || !bridge || !bridge.isReady()) { if (layoutEditor) layoutEditor.refresh(); return; }
     try {
       const sc = await bridge.request("GetCurrentProgramScene");
       const scene = sc.currentProgramSceneName || sc.sceneName;
@@ -260,7 +326,7 @@
       obsInfo = { scene, sources };
     } catch (e) { obsInfo = null; }
     $("sceneName").textContent = obsInfo ? `🎬 ${obsInfo.scene}` : "";
-    renderWindows();
+    if (layoutEditor) layoutEditor.refresh();
   }
 
   function obsStatus(win) {
@@ -280,68 +346,34 @@
     refreshObs();
   }
 
-  async function resizeWindow(win, w, h) {
-    w = Math.round(Number(w));
-    h = Math.round(Number(h));
-    if (!(w >= 100 && h >= 60)) return toast("?");
-    if (DEMO) return toast(`→ ${win} ${w}×${h}`);
-    const src = obsInfo && obsInfo.sources[win];
-    if (!src) return toast(t("obsMissing"));
-    try { await bridge.setSourceSize(src.name, w, h); toast(t("resized")); } catch (e) { toast(t("sizeFailed", { error: e.message })); }
-    refreshObs();
-  }
-
-  function renderWindows() {
-    if (!state) return;
-    const box = $("winList");
-    // Don't rebuild under the cursor (a size being typed).
-    if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  // Lines under the window's views: the main window's features (switches, as its views) and OBS source
+  // (status, Show / Hide); an extra window, a note.
+  function windowInfo(win) {
     const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text !== undefined ? { textContent: text } : {});
-    const main = obsStatus("");
-    const mo = $("mainObs");
-    mo.replaceChildren(el("span", "obs " + main.cls, main.text));
-    const ms = obsInfo && obsInfo.sources[""];
-    if (ms && ms.inScene) mo.append(button(ms.enabled ? t("hideSrc") : t("showSrc"), "", () => setVisible("", !ms.enabled)));
-    const wins = state.windows || {};
-    const names = Object.keys(wins);
-    box.replaceChildren();
-    let missing = 0;
-    if (!names.length) box.append(el("div", "block muted", t("noWindows")));
-    for (const name of names) {
-      const w = wins[name];
-      const st = obsStatus(name);
-      if (st.cls === "bad") missing++;
-      const b = el("div", "block win");
-      const h = el("h3");
-      h.append(el("span", "", `🪟 ${name}`), el("small", "obs " + st.cls, st.text));
-      const chips = el("div", "chips");
-      for (const v of VIEWS) {
-        const on = (w.views || []).includes(v);
-        chips.append(button(viewLabel(v), on ? "on" : "", () => { send(`windows-views ${name} ${on ? "-" : "+"}${v}`); }));
+    if (win) return el("div", "row muted", t("extraWinNote"));
+    const box = el("div", "le");
+    if (state) {
+      const feats = el("div", "le-row");
+      feats.append(el("span", "", t("features")));
+      for (const [key, isOn, cmd, avail] of FEATURES) {
+        const on = isOn(state);
+        const ok = !avail || avail(state);
+        const chip = el("span", "le-tog" + (on ? "" : " off"), t(key));
+        chip.title = `${t(key)}: ${t(on ? "on" : "off")}`;
+        if (ok) chip.onclick = () => send(cmd(on ? "off" : "on"));
+        else chip.style.opacity = ".4";
+        feats.append(chip);
       }
-      const row = el("div", "row");
-      row.append(
-        button(`${t("titleOnOff")}`, w.title ? "on" : "", () => send(`windows-title ${name} ${w.title ? "off" : "on"}`)),
-        button(`${t("pomoLine")}`, state.pomoWin === name ? "on" : "", () => send(`windows-pomo ${name} ${state.pomoWin === name ? "off" : "on"}`)),
-      );
-      const obsRow = el("div", "row");
-      const src = obsInfo && obsInfo.sources[name];
-      if (src && src.inScene) obsRow.append(button(src.enabled ? t("hideSrc") : t("showSrc"), "", () => setVisible(name, !src.enabled)));
-      if (obsInfo && !src) obsRow.append(button(t("addObs"), "", () => { send(`windows-obs ${name}`); setTimeout(refreshObs, 1500); }));
-      if (src || DEMO) {
-        const wi = el("input");
-        wi.type = "number";
-        wi.value = src ? src.width : 380;
-        const hi = el("input");
-        hi.type = "number";
-        hi.value = src ? src.height : 600;
-        obsRow.append(wi, el("span", "muted", "×"), hi, button(t("apply"), "", () => resizeWindow(name, wi.value, hi.value)));
-      }
-      obsRow.append(button("🗑", "bad", (btn) => confirmClick(btn, () => { send(`windows-remove ${name}`); setTimeout(refreshObs, 1500); })));
-      b.append(h, chips, row, obsRow, el("div", "muted", `overlay.html?window=${name}`));
-      box.append(b);
+      box.append(feats);
     }
-    $("winBadge").textContent = missing ? String(missing) : "";
+    if (PLAYGROUND) return box;
+    const row = el("div", "row");
+    const st = obsStatus("");
+    row.append(el("span", "obs " + st.cls, st.text));
+    const src = obsInfo && obsInfo.sources[""];
+    if (src && src.inScene) row.append(button(src.enabled ? t("hideSrc") : t("showSrc"), "", () => setVisible("", !src.enabled)));
+    box.append(row);
+    return box;
   }
 
   $("mThanksReset").onclick = () => confirmClick($("mThanksReset"), () => send("thanks-clear"));
@@ -349,15 +381,12 @@
   $("mReset").onclick = () => confirmClick($("mReset"), () => send("tasks-reset"));
   $("mCheck").onclick = () => send(`tasks-config check ${state && state.check ? "off" : "on"}`);
   $("mStrike").onclick = () => send(`tasks-config strike ${state && state.strike ? "off" : "on"}`);
-  $("mReactions").onclick = () => send(`reactions-config ${state && state.funOn ? "off" : "on"}`);
-  $("mMentions").onclick = () => send(`reactions-config mentions ${state && state.mentions ? "off" : "on"}`);
   $("mSmileys").onchange = (e) => send(`reactions-config smileys ${e.target.value}`);
-  $("mSounds").onclick = () => send(`reactions-config sounds ${state && state.funSound ? "off" : "on"}`);
 
   function savedTab() {
     let name = "";
     try { name = localStorage.getItem("faelyn-panel-tab") || ""; } catch (e) { /* not kept */ }
-    return document.querySelector(`#tabs button[data-tab="${name}"]`) ? name : "layout";
+    return document.querySelector(`#tabs button[data-tab="${name}"]:not([hidden])`) ? name : "windows";
   }
 
   function demoHistory(q) {
@@ -370,48 +399,6 @@
     const u = String(q.user || "").toLowerCase();
     return all.filter((m) => (!w || m.text.includes(w)) && (!u || m.login.includes(u)));
   }
-
-  let overlaySource = null;
-  async function findSource() {
-    if (!bridge || !bridge.isReady()) return;
-    $("sizeSource").textContent = t("sourceSearching");
-    try { overlaySource = await bridge.findOverlaySource(((cfg.obsWebSocket || {}).sourceName || "").trim()); }
-    catch (e) { overlaySource = null; }
-    showSource();
-  }
-  function showSource() {
-    if (!overlaySource) { $("sizeSource").textContent = t("sourceNone"); return; }
-    $("sizeSource").textContent = `${overlaySource.name} · ${overlaySource.width}×${overlaySource.height}`;
-    setInput("cardW", overlaySource.width);
-    setInput("cardH", overlaySource.height);
-  }
-  async function applySize(w, h) {
-    w = Math.round(Number(w));
-    h = Math.round(Number(h));
-    if (DEMO) return toast(`→ ${w}×${h}`);
-    if (!(w >= 100 && h >= 60)) return toast("?");
-    if (!overlaySource) await findSource();
-    if (!overlaySource) return toast(t("sourceNone"));
-    try {
-      await bridge.setSourceSize(overlaySource.name, w, h);
-      Object.assign(overlaySource, { width: w, height: h });
-      $("cardW").value = w;
-      $("cardH").value = h;
-      showSource();
-      toast(t("sizeDone"));
-    } catch (e) { toast(t("sizeFailed", { error: e.message })); }
-  }
-  $("winAdd").onclick = () => {
-    const n = $("winName").value.trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9_-]{0,19}$/.test(n) || /^\d+$/.test(n)) return toast("?");
-    send(`windows-views ${n} none`);
-    $("winName").value = "";
-    setTimeout(refreshObs, 1500);
-  };
-  $("winName").onkeydown = (e) => { if (e.key === "Enter") $("winAdd").click(); };
-  $("sizeApply").onclick = () => applySize($("cardW").value, $("cardH").value);
-  $("sizeFind").onclick = () => findSource();
-  for (const b of document.querySelectorAll("#sizeBox .preset")) b.onclick = () => applySize(b.dataset.w, b.dataset.h);
 
   if (DEMO) {
     conn("wait", "demo");
@@ -430,7 +417,7 @@
       presets: { "Study session": { saved: now - 86400000, settings: {} }, "Just chatting": { saved: now - 3600000, settings: {} } },
       windows: { right: { views: ["chat", "notes"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: false },
         top: { views: ["pomo"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: true } },
-      pomoWin: "",
+      pomoWin: "", rights: { by: "streamer", admins: ["julichan"], mods: [], cfgAdmins: ["mevdione"], cfgMods: [] },
       groupBy: "challenge", title: "Study with me", check: true, strike: true, fun: true, funOn: true, funSound: true, smileys: "only", mentions: true,
       pomo: { enabled: true, phase: "focus", cycle: 2, cycles: 4, focus: 25, brk: 5, auto: true, paused: false, endsAt: now + 1122000, remaining: 0 },
       tasks: { people: 4, open: 6, done: 5 }, thanks: { present: 3, followers: 2, known: 27, live: true, followersMode: "on" },
@@ -444,30 +431,41 @@
       right: { name: "Faelyn window right", width: 380, height: 600, inScene: true, enabled: false, itemId: 2 } } };
     $("sceneName").textContent = "🎬 Study";
     render();
-    overlaySource = { name: "Faelyn widget", width: 380, height: 600 };
-    showSource();
+    showTab(savedTab());
+    return;
+  }
+
+  // In the playground, the page relays: { fwPanel: message } up to it, { fwToPanel: message } back.
+  const onOverlayMessage = (m) => {
+    if (m.kind === "historyResult") { if (inboxUI) inboxUI.historyResult(m); return; }
+    if (m.kind === "presetImported") { if (presetUI) presetUI.imported(m); return; }
+    if (m.kind !== "state") return;
+    state = m.state;
+    conn("ok", PLAYGROUND ? "playground" : "connected");
+    render();
+  };
+  if (PLAYGROUND) {
+    bridge = { send: (m) => { window.parent.postMessage({ fwPanel: m }, "*"); return true; }, isReady: () => true };
+    window.addEventListener("message", (ev) => { if (ev.source === window.parent && ev.data && ev.data.fwToPanel) onOverlayMessage(ev.data.fwToPanel); });
+    conn("wait", "playground");
+    render();
+    bridge.send({ kind: "hello" });
     showTab(savedTab());
     return;
   }
 
   const o = cfg.obsWebSocket || {};
+  render();
   if (!o.enabled || !window.FaelynObsBridge) { conn("", "disabled"); showTab(savedTab()); return; }
   bridge = window.FaelynObsBridge({
     url: o.url, password: o.password,
     onStatus: (st) => {
-      if (st === "connected") { conn("wait", "waiting"); bridge && bridge.send({ kind: "hello" }); setTimeout(findSource, 300); setTimeout(refreshObs, 500); }
+      if (st === "connected") { conn("wait", "waiting"); bridge && bridge.send({ kind: "hello" }); setTimeout(refreshObs, 500); }
       else if (st === "badPassword") conn("", "badPassword");
-      else { state = null; conn("", "connecting"); }
+      else { state = null; conn("", "connecting"); render(); }
     },
     onReady: () => bridge && bridge.send({ kind: "hello" }),
-    onMessage: (m) => {
-      if (m.kind === "historyResult") { if (inboxUI) inboxUI.historyResult(m); return; }
-      if (m.kind === "presetImported") { if (presetUI) presetUI.imported(m); return; }
-      if (m.kind !== "state") return;
-      state = m.state;
-      conn("ok", "connected");
-      render();
-    },
+    onMessage: onOverlayMessage,
   });
   setInterval(() => { if (bridge && bridge.isReady() && !state) bridge.send({ kind: "hello" }); }, 3000);
   setInterval(refreshObs, 8000);
