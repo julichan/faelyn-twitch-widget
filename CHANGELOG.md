@@ -3,6 +3,19 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.1.0 — 2026-12-10
+
+- `!f-github` (also `!f-about`, French `!f-apropos`): the widget's version and GitHub link, for anyone,
+  once every 30 s.
+- The copyright is no longer on the overlay; it is in the `!f-help` and `!f-github` replies.
+- Each view's vertical title can be switched off (on by default): `!f-<view>-config title on|off`, the
+  control panel (Windows → Main → Titles), or `viewLabels` in `config.appearance.js`. Kept in presets.
+- Each extra window can have its own title text: `!f-windows-title right Chat corner` (`reset` = the
+  main title again), the control panel's title field, or `title: "Chat corner"` in a window of
+  `config.appearance.js`.
+- Playground: extra windows now follow live changes (views, title, chat lines).
+- New demo video, shown in the README.
+
 ## 2.0.0 — 2026-12-10
 
 **Settings files renamed** (when updating, rename your own copies the same way):

@@ -9,6 +9,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", notes: "Notes", empty: "empty",
       window: "Window", main: "Main", newWin: "new window name", add: "Add", views: "Views", title: "Title", pomo: "Pomodoro", bar: "Pomodoro bar",
       on: "on", offWord: "off", sure: "Sure?", badName: "Letters, digits, - or _ (20 max)",
+      titlePh: "own title (empty = main title)", set: "Set",
       obs: "Add it in OBS as a browser source: overlay.html?window={n}",
     },
     fr: {
@@ -17,6 +18,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", notes: "Notes", empty: "vide",
       window: "Fenêtre", main: "Principale", newWin: "nom de la nouvelle fenêtre", add: "Ajouter", views: "Vues", title: "Titre",
       pomo: "Pomodoro", bar: "Barre pomodoro", on: "oui", offWord: "non", sure: "Sûr ?", badName: "Lettres, chiffres, - ou _ (20 max)",
+      titlePh: "titre propre (vide = titre principal)", set: "Valider",
       obs: "Ajoute-la dans OBS en source navigateur : overlay.html?window={n}",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
@@ -162,11 +164,24 @@ window.FaelynLayoutEditor = (container, opts) => {
       opts.send(`windows-remove ${sel}`);
     };
     row2.append(del);
-    root.append(row2, el("div", "le-hint", T.obs.replace("{n}", sel)));
+    // The window's own title text (empty = the main title).
+    const row3 = el("div", "le-row");
+    const ti = el("input", "le-name");
+    ti.type = "text";
+    ti.maxLength = 60;
+    ti.placeholder = T.titlePh;
+    ti.value = c.win.titleText || "";
+    const setT = el("button", "", T.set);
+    setT.onclick = () => opts.send(`windows-title ${sel} ${ti.value.trim() || "reset"}`);
+    ti.onkeydown = (e) => { if (e.key === "Enter") { setT.click(); ti.blur(); } };
+    row3.append(el("span", "", T.title), ti, setT);
+    root.append(row2, row3, el("div", "le-hint", T.obs.replace("{n}", sel)));
   }
 
   function render() {
     if (!state || busy) return;
+    // Don't redraw under a field being typed in (a window's title).
+    if (root.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     root.replaceChildren();
     renderWindows();
     const c = cur();

@@ -198,6 +198,11 @@
   window.addEventListener("message", (ev) => {
     const m = ev.data || {};
     if (ev.source === $("panel").contentWindow) { if (m.fwPanel) fromPanel(m.fwPanel); return; }
+    // The main overlay's saves, passed on to the window frames (they don't share its session storage).
+    if (m.fw === "follow") {
+      if (ev.source === $("overlay").contentWindow) for (const obj of Object.values(winFrames)) obj.querySelector("iframe").contentWindow.postMessage(m, "*");
+      return;
+    }
     if (m.fw === "ready") {
       prefix = m.prefix || prefix;
       $("overlay").contentWindow.postMessage({ fw: "hello" }, "*"); // fresh state for the panel

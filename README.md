@@ -16,9 +16,13 @@ third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
 (challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `config.connection.js` / `config.features.js` / `config.appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
+`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` / `demo.webp` (demo video and its animated preview), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
 
-[Watch the demo video](demo.mp4): commands typed in chat and the overlay reacting.
+[![Demo: commands typed in chat, the overlay reacting, the control panel, an extra window](demo.webp)](demo.mp4)
+
+The playground in action (sped up; [full video](demo.mp4)): viewers add and check off tasks, the
+streamer sets a title and starts the pomodoro, reactions, the control panel switching on requests and a
+second area, an extra window with its own title moved like an OBS source, and `!f-github`.
 
 ## Preview without Twitch
 
@@ -148,6 +152,7 @@ which command creates it.
 | `!f-windows-views right chat notes` | `!f-fenetres-vues droite chat notes` | Creates the window or sets its views (`none` = no view) |
 | `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
 | `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
+| `!f-windows-title right Chat corner` / `reset` | `!f-fenetres-titre droite Coin chat` / `défaut` | Gives that window its own title (shown) / back to the main title (also in the panel: Windows → the window → Title) |
 | `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
 | `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (and its OBS source with the OBS connection on; otherwise it shows the red bar) |
 | `!f-windows-obs right` | `!f-fenetres-obs droite` | Adds the window's OBS source again if it's missing (no name: every window's) |
@@ -185,6 +190,7 @@ Upper/lower case doesn't matter.
 | Presets | `presets` | `profils` | | Lists the presets |
 | Settings | `settings` | `reglages` | | Help |
 | Languages | `lang` | `langue` | | The enabled languages (`!f-lang en fr` sets them) |
+| GitHub | `github` (`about`) | `github` (`apropos`) | | The widget's version and GitHub link, for anyone (once every 30 s) |
 | Help | `help` | `aide` | `h` | The categories you can use |
 
 Singular forms, accents and a few synonyms work too (`task`, `tâche`, `défi`, `preset`, `admin` for
@@ -240,10 +246,11 @@ shows only the title (and the pomodoro if on), and the panel shrinks to them.
 - Only the **streamer and admins** (`whoCanAdmin`) can switch views. `!f-tasks-config` (no argument)
   replies whether the view is on. The pomodoro and reactions have their own `config` (see
   [Pomodoro](#pomodoro), [Reactions](#reactions)).
-- The copyright runs vertically along the right edge, and only while a view is shown; cards with
-  just a title, pomodoro or clock stay clean.
-- A **vertical label** on the left of the list always names the current view (TASKS, CHALLENGES,
-  REQUESTS, translated). With several views on, each view scrolls down, pauses, scrolls back up, then after
+- The overlay shows no copyright; it is in the replies to `!f-help` and `!f-github`.
+- A **vertical label** on the left of the list names the current view (TASKS, CHALLENGES,
+  REQUESTS, translated). Each view's label is on by default and can be switched off:
+  `!f-tasks-config title off` (any view; French `!f-taches-config titre non`), the control panel
+  (Windows → Main → Titles), or `viewLabels` in `config.appearance.js`. With several views on, each view scrolls down, pauses, scrolls back up, then after
   `viewSwitchDelaySeconds` (default 1) the next view fades in, starting from the top. A view short
   enough not to scroll stays `viewHoldSeconds` (default 8) instead. With a single view, the list just
   keeps scrolling down and up.

@@ -16,11 +16,16 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // views not listed are shared out automatically. Streamer/admins: !f-layout-…, or drag in the control panel.
   layout: { areas: 1, direction: "rows", sizes: [], assign: {} },
 
+  // Each view's vertical title (TASKS, CHAT…) on the side of its area: true (default) | false.
+  // Streamer/admins: !f-tasks-config title off (any view), or the control panel (Windows → Main → Titles).
+  viewLabels: { tasks: true, challenges: true, requests: true, thanks: true, chat: true, notes: true, pomodoro: true },
+
   // Extra windows: more OBS browser sources showing overlay.html?window=<name>, each with its own views and
   // layout (same settings as layout above) and, if wanted, the title and the pomodoro. The main source (no
   // ?window) must stay in OBS: it does the work, the windows only display. Streamer/admins: !f-windows-…
   // views: tasks, challenges, requests, thanks, chat, notes, pomodoro (the animated ring, one window only).
   // pomodoro: true = the pomodoro line shows in this window instead of the main card (one window only).
+  // title: false | true (the main title) | "Some text" (its own title). Streamer/admins: !f-windows-title right Chat corner.
   // Example: windows: { right: { views: ["chat", "notes"], areas: 2, direction: "rows", title: false, pomodoro: false } },
   windows: {},
 

@@ -164,6 +164,11 @@ window.FAELYN_WIDGET_COMMANDS = {
       remove: { who: "admin", cmd: "preset", pre: "remove" },
     },
   },
+  // Where the widget comes from: !f-github (anyone; at most once every 30 s).
+  github: {
+    default: "",
+    actions: { "": { who: "all", cmd: "about" } },
+  },
   // Languages of the widget (replies, overlay texts, command words): !f-lang en fr — the first is the default.
   lang: {
     default: "",
@@ -184,3 +189,9 @@ window.FAELYN_WIDGET_COMMANDS = {
     },
   },
 };
+// Every view's vertical title: !f-<view>-config title on|off (streamer/admins).
+for (const [cat, pre] of [["tasks", "tasksView"], ["challenges", "challengesView"], ["requests", "requestsView"], ["thanks", "thanksView"],
+  ["chat", "chatView"], ["notes", "notesView"], ["pomo", "pomoView"]]) {
+  const c = window.FAELYN_WIDGET_COMMANDS[cat].config;
+  c.options = { ...(c.options || {}), labelArg: { who: "admin", cmd: "viewlabel", pre } };
+}

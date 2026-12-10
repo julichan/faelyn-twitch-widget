@@ -57,9 +57,9 @@
   state.seenUsers ||= [];
   state.presets ||= {};
   const liveSig = JSON.stringify([cfg.whoCanUse, (cfg.fun || {}).whoCanUse, (cfg.fun || {}).displaySeconds, (cfg.fun || {}).soundMinUsers,
-    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed, (cfg.requests || {}).maxPerUser]);
+    (cfg.fun || {}).smileyList, (cfg.inbox || {}).questions, (cfg.colors || {}).background, (cfg.colors || {}).backgroundOpacity, (cfg.scroll || {}).speed, (cfg.requests || {}).maxPerUser, cfg.viewLabels || null]);
   if (state.liveSig !== liveSig) {
-    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed", "reqMaxPerUser"]) delete state[k];
+    for (const k of ["whoCanUse", "funWho", "reactSeconds", "soundMinUsers", "smileyList", "inboxQuestions", "bgColor", "bgOpacity", "scrollSpeed", "reqMaxPerUser", "viewLabels"]) delete state[k];
     state.liveSig = liveSig;
   }
   const WHO = ["everyone", "subs", "vips", "mods"];
@@ -260,6 +260,8 @@
         views: VIEW_ORDER.filter((v) => Array.isArray(c.views) && (c.views.includes(v) || (v === "pomo" && c.views.includes("pomodoro")))),
         layout: normLayout({ count: c.areas, direction: c.direction, sizes: c.sizes, assign: c.assign }),
         title: !!c.title,
+        // title: "Some text" = shown, with its own text (else the main title).
+        titleText: typeof c.title === "string" ? c.title.trim().slice(0, 60) : "",
       };
     }
     return out;
@@ -351,6 +353,8 @@
     }
     return lw;
   }
+  let aboutAt = 0;
+  const COPYRIGHT = window.FAELYN_WIDGET_COPYRIGHT || "© julichan 2026 for Kalli_gAtor";
   const auth = { accessToken: "", refreshToken: "", userId: "", login: "", scopes: [], broadcasterId: "" };
   const sendQueue = [];
 
@@ -365,8 +369,12 @@
   function save() {
     if (FOLLOWER || (DEMO && !PLAYGROUND)) return;
     try {
-      if (PLAYGROUND) sessionStorage.setItem(PLAY_KEY, JSON.stringify(state));
-      else localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      if (PLAYGROUND) {
+        const text = JSON.stringify(state);
+        sessionStorage.setItem(PLAY_KEY, text);
+        // The playground's window frames don't share this frame's session storage: the page passes it on.
+        window.parent.postMessage({ fw: "follow", key: PLAY_KEY, text }, "*");
+      } else localStorage.setItem(STORE_KEY, JSON.stringify(state));
     }
     catch (e) { console.warn("faelyn-widget: cannot write storage", e); }
   }
@@ -756,6 +764,23 @@
         const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
         return reply("style", { check: onOff(state.check), strike: onOff(state.strike) });
       }
+      case "viewlabel": {
+        if (!role.admin) return;
+        const [v, val] = arg.split(/\s+/).map(normArg);
+        const view = VIEW_ARGS[v];
+        if (!view) return;
+        if (val === "on" || val === "off") {
+          state.viewLabels = { ...(state.viewLabels || {}), [view]: val === "on" };
+          changed();
+        }
+        return reply("viewLabelState", { name: P(lang).ui[VIEW_LABELS[view]], state: P(lang).args[labelOn(view) ? "on" : "off"][0] });
+      }
+      case "about": {
+        // The widget's version and GitHub link; at most once every 30 s, whoever asks.
+        if (Date.now() - aboutAt < 30000) return;
+        aboutAt = Date.now();
+        return reply("about", { v: window.FAELYN_WIDGET_VERSION || "?", url: window.FAELYN_WIDGET_URL || "https://github.com/julichan/faelyn-twitch-widget", c: COPYRIGHT });
+      }
       case "langs": {
         if (!role.mod) return;
         const wanted = arg.toLowerCase().split(/[\s,]+/).filter((l) => LANGS[l]);
@@ -1038,7 +1063,7 @@
     if (!e || !(e.all.length + e.mod.length + e.admin.length)) {
       const names = CATS.filter((c) => { const x = helpEntries(c, role, msg.login, lang); return x.all.length + x.mod.length + x.admin.length; })
         .map((c) => (L.categories[c] || [c])[0] + (catShort(c) ? ` (${catShort(c)})` : ""));
-      return queueReply(msg.id, fill(m.helpIntro, { topics: names.join(", ") }));
+      return queueReply(msg.id, fill(m.helpIntro, { topics: names.join(", ") }) + " · " + COPYRIGHT);
     }
     const sc = catShort(cat);
     let text = `${L.categoryLabels[cat]} (${PREFIX}${(L.categories[cat] || [cat])[0]}-${sc ? ` ${m.helpOr} ${PREFIX}${sc}-` : ""}): `;
@@ -1577,6 +1602,7 @@
     if (text === liveSent) return;
     liveSent = text;
     try { store().setItem(LIVE_KEY, text); } catch (e) { console.warn("faelyn-widget: cannot share chat lines", e); }
+    if (PLAYGROUND) window.parent.postMessage({ fw: "follow", key: LIVE_KEY, text }, "*");
   }
 
   function loadLive() {
@@ -1639,7 +1665,8 @@
         if (pop && h.classList) { h.classList.remove("pop"); void h.offsetWidth; h.classList.add("pop"); }
       }
     } else {
-      const custom = customTitle();
+      // A window's own title text, else the main title.
+      const custom = (myWin() || {}).titleText || customTitle();
       const text = custom || defaultTitle();
       const wasReaction = !!h.dataset.r;
       h.dataset.r = "";
@@ -1813,6 +1840,7 @@
       windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
       pomoWin: state.pomoWin || "",
       pomoStyle: pomoStyle(),
+      viewLabels: Object.fromEntries(VIEW_ORDER.map((v) => [v, labelOn(v)])),
       rights: { by: rightsBy(), admins: state.rights.admins, mods: state.rights.mods, cfgAdmins: [...adminUsers], cfgMods: [...cfgModUsers] },
       challenges: state.challenges.map((c, i) => ({
         n: i + 1, name: c.name, join: c.join, self: c.self,
@@ -1861,7 +1889,7 @@
   function winView(name) {
     if (!name) return { views: state.views, layout: state.layout, title: true, pomo: !state.pomoWin };
     const w = (state.windows || {})[name];
-    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, pomo: state.pomoWin === name } : null;
+    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, titleText: w.titleText || "", pomo: state.pomoWin === name } : null;
   }
   const myWin = () => winView(WINDOW);
   // The pomodoro view is in one window at a time ("" = the main one): putting it somewhere removes it
@@ -1944,10 +1972,18 @@
     }
   }
 
+  // Each view's vertical title: on unless switched off live (state.viewLabels) or in config.appearance.js (viewLabels).
+  const cfgViewLabels = cfg.viewLabels || {};
+  function labelOn(view) {
+    const live = (state.viewLabels || {})[view];
+    if (typeof live === "boolean") return live;
+    return cfgViewLabels[view === "pomo" ? "pomodoro" : view] !== false && cfgViewLabels[view] !== false;
+  }
+
   function renderAreaTexts() {
     const t = P(displayLang()).ui;
     for (const a of areas) {
-      const label = a.current === "notes" ? notes.label() || t.viewNotes : a.current ? t[VIEW_LABELS[a.current]] : "";
+      const label = !a.current || !labelOn(a.current) ? "" : a.current === "notes" ? notes.label() || t.viewNotes : t[VIEW_LABELS[a.current]];
       if (a.label.textContent !== label) a.label.textContent = label;
       a.label.hidden = !label;
       a.empty.textContent = a.current ? fill(t[VIEW_EMPTY[a.current]], {}) : "";
@@ -2036,6 +2072,7 @@
       windows: state.windows || {},
       pomoWin: state.pomoWin || "",
       pomoStyle: state.pomoStyle || null,
+      viewLabels: state.viewLabels || null,
     }));
   }
 
@@ -2051,6 +2088,8 @@
       state.layout = { count, direction: s.layout.direction === "columns" ? "columns" : "rows", sizes: normSizes(s.layout.sizes, count), assign };
     }
     if ("title" in s) state.title = s.title === null ? null : String(s.title).slice(0, 60);
+    if ("viewLabels" in s) state.viewLabels = s.viewLabels && typeof s.viewLabels === "object"
+      ? Object.fromEntries(VIEW_ORDER.filter((v) => typeof s.viewLabels[v] === "boolean").map((v) => [v, s.viewLabels[v]])) : null;
     if (Array.isArray(s.langs)) state.langs = validLangs(s.langs);
     if (typeof s.check === "boolean") state.check = s.check;
     if (typeof s.strike === "boolean") state.strike = s.strike;
@@ -2083,7 +2122,8 @@
       const out = {};
       for (const [n, w] of Object.entries(s.windows)) {
         if (!WIN_NAME.test(n) || !w || Object.keys(out).length >= MAX_WINDOWS) continue;
-        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title };
+        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title,
+          titleText: typeof w.titleText === "string" ? w.titleText.slice(0, 60) : "" };
       }
       state.windows = out;
       const pw = typeof s.pomoWin === "string" ? s.pomoWin : Object.keys(s.windows).find((n) => out[n] && s.windows[n].pomo) || "";
@@ -2248,12 +2288,16 @@
         changed();
         return reply("windowViews", { name, views: winViewsText(w, lang) });
       }
+      // on|off: show the title; reset: back to the main title's text; anything else: this window's own text.
       case "title": {
         const w = W[name];
         if (!w) return reply("windowNotFound", { name: toks[0] || "?" });
+        const rest = toks.slice(1).join(" ").trim();
         const opt = normArg(toks[1] || "");
-        if (opt === "on" || opt === "off") { w.title = opt === "on"; changed(); }
-        return reply("windowTitle", { name, state: onOff(w.title) });
+        if (toks.length === 2 && (opt === "on" || opt === "off")) { w.title = opt === "on"; changed(); }
+        else if (toks.length === 2 && opt === "reset") { w.titleText = ""; changed(); }
+        else if (rest) { w.titleText = rest.slice(0, 60); w.title = true; changed(); }
+        return w.titleText ? reply("windowTitleText", { name, title: w.titleText, state: onOff(w.title) }) : reply("windowTitle", { name, state: onOff(w.title) });
       }
       // The bar has one home: "on" moves it to this window, "off" sends it back to the main one.
       case "pomo": {
@@ -2580,28 +2624,41 @@
     autoScroll();
   }
 
+  // A window following the main overlay's saved state (storage event, or relayed by the playground page).
+  function followStorage(key) {
+    if (key === STATE_KEY) {
+      const s = load();
+      if (!s.views || !s.layout || !s.pomo) return;
+      state = s;
+      state.windows ||= {};
+      noData = false;
+      applyBackground();
+      render();
+      renderStatus();
+    } else if (key === LIVE_KEY) {
+      loadLive();
+      if (viewShown("chat")) render();
+      else renderTitle();
+    }
+  }
+
   window.addEventListener("storage", (e) => {
     if (FOLLOWER) {
-      if (e.key === STATE_KEY) {
-        // Cleared (reset): the main overlay reloads and saves again; follow it.
-        if (e.newValue === null) return setTimeout(() => location.reload(), 800);
-        const s = load();
-        if (!s.views || !s.layout || !s.pomo) return;
-        state = s;
-        state.windows ||= {};
-        noData = false;
-        applyBackground();
-        render();
-        renderStatus();
-      } else if (e.key === LIVE_KEY) {
-        loadLive();
-        if (viewShown("chat")) render();
-        else renderTitle();
-      }
-      return;
+      // Cleared (reset): the main overlay reloads and saves again; follow it.
+      if (e.key === STATE_KEY && e.newValue === null) return setTimeout(() => location.reload(), 800);
+      return followStorage(e.key);
     }
     if (e.key === STORE_KEY) { state = load(); render(); }
   });
+  // In the playground, frames don't share session storage: the page relays the main overlay's saves.
+  if (FOLLOWER && PLAYGROUND) {
+    window.addEventListener("message", (ev) => {
+      const m = ev.data || {};
+      if (m.fw !== "follow" || (m.key !== STATE_KEY && m.key !== LIVE_KEY)) return;
+      try { sessionStorage.setItem(m.key, m.text); } catch (e) { return; }
+      followStorage(m.key);
+    });
+  }
 
   start();
 })();

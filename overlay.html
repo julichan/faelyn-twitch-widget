@@ -33,7 +33,7 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   body { font: var(--task-size)/1.35 var(--task-font); color: var(--text); }
   #panel { box-sizing: border-box; height: 100%; display: flex; flex-direction: column;
-    position: relative; background: var(--bg); border-radius: var(--radius); padding: 12px 26px 12px 14px; }
+    position: relative; background: var(--bg); border-radius: var(--radius); padding: 12px 14px; }
   body.scene, body.scene #panel::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23241b3d'/%3E%3Cpath d='M0 120L120 0' stroke='%23e0a43a' stroke-width='14'/%3E%3C/svg%3E") fixed, #241b3d; }
   body.scene { box-sizing: border-box; padding: 24px; }
   body.scene #panel { position: relative; isolation: isolate; overflow: hidden; background: none; }
@@ -46,10 +46,6 @@
   .viewport::-webkit-scrollbar { display: none; }
   .list, .user, .user h2, li, .text { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
   .text { flex: 1; }
-  #copyright { position: absolute; top: 12px; bottom: 12px; right: 6px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center;
-    font: 10px/1 var(--task-font); color: var(--secondary); opacity: .8; white-space: nowrap; overflow: hidden; }
-  #panel.compact { padding-right: 14px; }
-  #panel.compact #copyright { display: none; }
   #title, .empty { transition: opacity .25s; }
   .switching .empty, #title.fading { opacity: 0; }
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -290,7 +286,6 @@
       </div>
     </div>
     <div id="pomo" hidden></div>
-    <div id="copyright">© julichan 2026 for Kalli_gAtor</div>
   </div>
   <div id="status" hidden></div>
   <script src="version.js"></script>

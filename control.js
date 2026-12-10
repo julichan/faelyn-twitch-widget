@@ -51,7 +51,7 @@
       you: "you", pomoNowhere: "Pomodoro hidden", pomoGraphicIn: "Graphic in {where}", pomoLineIn: "Line in {where}", mainWhere: "the main card",
       winWhere: "window {name}", noWindows: "No extra window yet.", resized: "Resized",
       live: "live", offline: "offline (not counting)", playground: "Playground: this panel drives the overlay on the left", admin: "Admin", extraWinNote: "Check main window setting for control",
-      features: "Features", pomoEnabled: "Pomodoro timer", inboxQuestions: "Inbox questions", on: "On", off: "Off",
+      features: "Features", viewTitles: "Titles", pomoEnabled: "Pomodoro timer", inboxQuestions: "Inbox questions", on: "On", off: "Off",
       rights: "Rights", rightsBy: "Who can change admins and mods", rightsStreamer: "Streamer only", rightsAdmins: "Streamer and admins",
       admins: "Admins", mods: "Mods", adminsHint: "(streamer rights)", modsHint: "(mod commands without the Twitch badge)",
       loginPh: "Twitch login", fromCfg: "in config.features.js", removeX: "Remove {login}",
@@ -90,7 +90,7 @@
       winWhere: "la fenêtre {name}", noWindows: "Pas encore de fenêtre en plus.", resized: "Redimensionnée",
       live: "en live", offline: "hors live (pas de comptage)", playground: "Playground : ce panneau pilote l'overlay à gauche", admin: "Admin",
       extraWinNote: "Voir les réglages de la fenêtre principale pour le contrôle",
-      features: "Fonctions", pomoEnabled: "Minuteur pomodoro", inboxQuestions: "Questions (boîte)", on: "Oui", off: "Non",
+      features: "Fonctions", viewTitles: "Titres", pomoEnabled: "Minuteur pomodoro", inboxQuestions: "Questions (boîte)", on: "Oui", off: "Non",
       rights: "Droits", rightsBy: "Qui peut changer admins et modos", rightsStreamer: "Le streamer seul", rightsAdmins: "Le streamer et les admins",
       admins: "Admins", mods: "Modos", adminsHint: "(droits du streamer)", modsHint: "(commandes modo sans le badge Twitch)",
       loginPh: "login Twitch", fromCfg: "dans config.features.js", removeX: "Retirer {login}",
@@ -365,6 +365,17 @@
         feats.append(chip);
       }
       box.append(feats);
+      // Each view's vertical title (on by default).
+      const titles = el("div", "le-row");
+      titles.append(el("span", "", t("viewTitles")));
+      for (const v of ["tasks", "challenges", "requests", "thanks", "chat", "notes", "pomo"]) {
+        const on = (state.viewLabels || {})[v] !== false;
+        const chip = el("span", "le-tog" + (on ? "" : " off"), t(v === "pomo" ? "pomodoro" : v));
+        chip.title = `${t("viewTitles")}: ${t(v === "pomo" ? "pomodoro" : v)} · ${t(on ? "on" : "off")}`;
+        chip.onclick = () => send(`${v}-config title ${on ? "off" : "on"}`);
+        titles.append(chip);
+      }
+      box.append(titles);
     }
     if (PLAYGROUND) return box;
     const row = el("div", "row");
