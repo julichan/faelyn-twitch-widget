@@ -4,7 +4,10 @@
   const cfg = window.FAELYN_WIDGET_CONFIG || {};
   const params = new URLSearchParams(location.search);
   const DEMO = params.has("demo");
-  const first = params.get("lang") || (Array.isArray(cfg.languages) ? cfg.languages[0] : "en");
+  // The panel speaks the widget's first language (remembered from the overlay), unless ?lang= says otherwise.
+  let savedLang = "";
+  try { savedLang = localStorage.getItem("faelyn-panel-lang") || ""; } catch (e) { /* not kept */ }
+  const first = params.get("lang") || savedLang || (Array.isArray(cfg.languages) ? cfg.languages[0] : "en");
   const lang = first === "fr" ? "fr" : "en";
 
   const TEXT = {
@@ -29,6 +32,7 @@
       presetWide: "Wide strip 900×300", sourceNone: "overlay source not found: set obsWebSocket.sourceName in connection.js",
       sourceSearching: "looking for the overlay source…", sizeDone: "Card resized", sizeFailed: "OBS refused: {error}", thanksInfo: "Thanks: {present} subscriber(s) and {followers} follower(s) here this stream, {known} known · {live}{note}",
       followersNoScope: " · followers not counted: run setup.html again",
+      langTitle: "Widget languages (the first one is the default)",
       tabLive: "Live", tabDisplay: "Display", tabWindows: "Windows", mainCard: "Main card", newWindow: "New window",
       newWindowHint: "Letters, digits, - or _. With the OBS connection, its browser source is added to the current scene.",
       obsInScene: "✔ in the scene", obsHidden: "hidden in the scene", obsOtherScene: "not in this scene", obsMissing: "no OBS source",
@@ -60,6 +64,7 @@
       sourceNone: "source de l'overlay introuvable : renseigne obsWebSocket.sourceName dans connection.js",
       sourceSearching: "recherche de la source de l'overlay…", sizeDone: "Carte redimensionnée", sizeFailed: "OBS a refusé : {error}", thanksInfo: "Merci : {present} abonné(s) et {followers} follower(s) présent(s), {known} connu(s) · {live}{note}",
       followersNoScope: " · followers non comptés : relance setup.html",
+      langTitle: "Langues du widget (la première est celle par défaut)",
       tabLive: "Live", tabDisplay: "Affichage", tabWindows: "Fenêtres", mainCard: "Carte principale", newWindow: "Nouvelle fenêtre",
       newWindowHint: "Lettres, chiffres, - ou _. Avec la connexion OBS, sa source navigateur est ajoutée à la scène actuelle.",
       obsInScene: "✔ dans la scène", obsHidden: "masquée dans la scène", obsOtherScene: "pas dans cette scène", obsMissing: "pas de source OBS",
@@ -101,6 +106,19 @@
     },
   }) : null;
   const layoutEditor = window.FaelynLayoutEditor ? window.FaelynLayoutEditor(document.getElementById("layoutBox"), { lang, send: (c) => send(c) }) : null;
+
+  // Widget languages: each one alone, and each order of two (the first is the default). Same as !f-lang.
+  const LANG_NAMES = window.FAELYN_WIDGET_LANG || { en: { name: "English" }, fr: { name: "Français" } };
+  const langCodes = Object.keys(LANG_NAMES);
+  const langSel = $("langSel");
+  langSel.title = t("langTitle");
+  const langOpts = [...langCodes.map((l) => [l]), ...langCodes.flatMap((a) => langCodes.filter((b) => b !== a).map((b) => [a, b]))];
+  for (const set of langOpts) {
+    langSel.append(Object.assign(document.createElement("option"), {
+      value: set.join(" "), textContent: "🌐 " + set.map((l) => l.toUpperCase()).join("+"), title: set.map((l) => LANG_NAMES[l].name).join(" + "),
+    }));
+  }
+  langSel.onchange = () => send(`lang ${langSel.value}`);
 
   // Tabs: one section at a time (the last one is remembered).
   function showTab(name) {
@@ -176,6 +194,16 @@
   function render() {
     if (!state) return;
     const s = state;
+    const langs = (s.langs || []).join(" ");
+    if (langs && document.activeElement !== langSel) {
+      if (![...langSel.options].some((o) => o.value === langs)) langSel.append(Object.assign(document.createElement("option"), { value: langs, textContent: "🌐 " + langs.toUpperCase().replace(/ /g, "+") }));
+      langSel.value = langs;
+    }
+    // The widget's first language changed: the panel follows it (reloads once in that language).
+    const main = (s.langs || [])[0];
+    if (main && main !== lang && (main === "en" || main === "fr") && !params.get("lang") && !DEMO) {
+      try { localStorage.setItem("faelyn-panel-lang", main); location.reload(); return; } catch (e) { /* stays as is */ }
+    }
 
     if (notesUI && s.notes) {
       notesUI.update(s);

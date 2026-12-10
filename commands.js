@@ -24,7 +24,6 @@ window.FAELYN_WIDGET_COMMANDS = {
       options: {
         check: { who: "mod", cmd: "taskstyle", pre: "check" },
         strike: { who: "mod", cmd: "taskstyle", pre: "strike" },
-        langArg: { who: "mod", cmd: "tasklang" },
       },
     },
   },
@@ -164,6 +163,11 @@ window.FAELYN_WIDGET_COMMANDS = {
       load: { who: "admin", cmd: "preset", pre: "load" },
       remove: { who: "admin", cmd: "preset", pre: "remove" },
     },
+  },
+  // Languages of the widget (replies, overlay texts, command words): !f-lang en fr — the first is the default.
+  lang: {
+    default: "",
+    actions: { "": { who: "mod", cmd: "langs" } },
   },
   settings: {
     default: "help",

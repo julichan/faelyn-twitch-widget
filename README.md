@@ -51,7 +51,9 @@ Nothing here touches Twitch or the real list.
   With `replyInFirstLanguage: true` in `features.js`, the bot always replies in the first language of
   `languages` (help, pomodoro announcements and request announcements included), whatever words were typed.
 - Task text is whatever viewers type and is never translated.
-- A mod changes the list live: `!f-tasks-config lang en fr`, `!f-taches-config langue fr`.
+- A mod changes the list live: `!f-lang en fr` (French `!f-langue fr en`); the first is the default.
+  `!f-lang` alone shows the current languages. The control panel has the same choice in its 🌐 menu at the
+  top, and the panel itself follows the first language.
 
 Texts and command words live in `lang.js`. Add a language by copying the `en` block under a new
 code (e.g. `es`) and adding that code to `languages`.
@@ -176,6 +178,7 @@ Upper/lower case doesn't matter.
 | Windows | `windows` | `fenetres` | | Lists the extra windows |
 | Presets | `presets` | `profils` | | Lists the presets |
 | Settings | `settings` | `reglages` | | Help |
+| Languages | `lang` | `langue` | | The enabled languages (`!f-lang en fr` sets them) |
 | Help | `help` | `aide` | `h` | The categories you can use |
 
 Singular forms, accents and a few synonyms work too (`task`, `tâche`, `défi`, `preset`, `admin` for
@@ -262,7 +265,6 @@ These are the **task** commands (co-work view). Challenge commands are under
 | `!f-tasks-clear @name` | `!f-taches-vider @nom` | streamer/mods | Remove all tasks of one user |
 | `!f-tasks-reset` | `!f-taches-reset` | streamer/mods | Empty the whole list |
 | `!f-tasks-config check` / `!f-tasks-config strike` (optional `on`/`off`) | `!f-taches-config coche` / `!f-taches-config barre` (optional `oui`/`non`) | streamer/mods | Toggle the checkmark or the strikethrough on done tasks |
-| `!f-tasks-config lang en fr` / `!f-tasks-config lang fr` | `!f-taches-config langue en fr` / `!f-taches-config langue fr` | streamer/mods | Set the enabled languages |
 | `!f-tasks-config on` / `off` | `!f-taches-config oui` / `non` | streamer/admins | Show / hide the task list (see [Views](#views)) |
 
 Shortcuts: `!f-t-a buy milk`, `!f-t-d 2`, `!f-t-l`… (see [Commands and help](#commands-and-help)).
@@ -583,8 +585,8 @@ sound plays one minute later.
 commands from its command bar and a few tabs, and nothing appears in chat (except announcements meant for
 viewers, like "✅ Request 1 done"). The chat commands keep working too.
 
-It's one column made for a small dock (300 × 400 is fine): the connection and the current OBS scene on
-top, then a row of tabs (icons; their names show when the dock is wider than 640 px), the chosen tab in
+It's one column made for a small dock (300 × 400 is fine): the connection, the current OBS scene and the
+🌐 widget languages on top, then a row of tabs (icons; their names show when the dock is wider than 640 px), the chosen tab in
 the middle, and a **command bar** at the bottom. Type any command there (the `!f-` can be left out): as in
 the playground, guidance opens above it while you type (categories, actions with their arguments, what they
 do, examples), Tab completes, Enter sends. Commands are sent as the streamer.

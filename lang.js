@@ -11,11 +11,11 @@ window.FAELYN_WIDGET_LANG = {
     categories: {
       tasks: ["tasks", "task"], challenges: ["challenges", "challenge"], requests: ["requests", "request", "req"],
       thanks: ["thanks"], chat: ["chat"], reactions: ["reactions", "react"], pomo: ["pomo", "pomodoro"],
-      notes: ["notes", "note"], layout: ["layout"], windows: ["windows", "window", "win"], presets: ["presets", "preset"], settings: ["settings", "admin"], help: ["help"],
+      notes: ["notes", "note"], layout: ["layout"], windows: ["windows", "window", "win"], presets: ["presets", "preset"], settings: ["settings", "admin"], lang: ["lang", "language", "languages"], help: ["help"],
     },
     categoryLabels: {
       tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat view",
-      reactions: "Reactions", pomo: "Pomodoro", notes: "Notes", layout: "Layout", windows: "Windows", presets: "Presets", settings: "Settings",
+      reactions: "Reactions", pomo: "Pomodoro", notes: "Notes", layout: "Layout", windows: "Windows", presets: "Presets", settings: "Settings", lang: "Languages",
     },
     actions: {
       add: ["add"], done: ["done", "check"], undo: ["undo", "uncheck"], edit: ["edit"], remove: ["remove", "del", "cancel"],
@@ -32,7 +32,7 @@ window.FAELYN_WIDGET_LANG = {
     helpHints: {
       "tasks.add": "<text>", "tasks.done": "[n]", "tasks.undo": "[n]", "tasks.edit": "<n> <text>", "tasks.remove": "<n>",
       "tasks.clean.mod": "[all|absent]", "tasks.clear": "@name", "tasks.config": "on|off", "tasks.config.check": "on|off",
-      "tasks.config.strike": "on|off", "tasks.config.langArg": "en fr",
+      "tasks.config.strike": "on|off",
       "challenges.join": "<n>", "challenges.leave": "<n>", "challenges.points": "<n> +5", "challenges.add": "<name>",
       "challenges.rename": "<n> <name>", "challenges.remove": "<n>", "challenges.open": "<n> on|off", "challenges.selfpoints": "<n> on|off",
       "challenges.config": "on|off", "challenges.config.group": "challenges|users",
@@ -51,6 +51,7 @@ window.FAELYN_WIDGET_LANG = {
       "notes.show": "<name>", "notes.new": "<name>", "notes.add": "<markdown line> (\\n = new line)", "notes.insert": "<n> <line>",
       "notes.edit": "<n> <line>", "notes.remove": "<n>", "notes.read": "[name]", "notes.rename": "<name>", "notes.delete": "[name]",
       "notes.config": "on|off",
+      "lang.": "[en fr] (first = default)",
       "presets.save": "<name>", "presets.load": "<name>", "presets.remove": "<name>",
       "settings.title": "<text>|off|reset", "settings.access": "everyone|subs|vips|mods", "settings.background": "[#hex] 0.6",
       "settings.scroll": "40", "settings.inbox": "on|off|questions on|off", "settings.history": "on|off",
@@ -59,7 +60,7 @@ window.FAELYN_WIDGET_LANG = {
       reset: ["reset", "default"], requestsView: ["requests"], only: ["only"], any: ["any"], thanksView: ["thanks"], chatView: ["chat"], notesView: ["notes"], pomoView: ["pomodoro", "pomo"], graphicArg: ["graphic"], styleArg: ["style", "look"], none: ["none"], mainWin: ["main"], rows: ["rows", "stacked"], save: ["save"], load: ["load"], list: ["list"], duration: ["duration", "time"], threshold: ["threshold", "min"],
       questionsArg: ["questions"], reactionsArg: ["reactions"], everyone: ["everyone"], subs: ["subs", "subscribers"], vips: ["vips", "vip"],
       mods: ["mods", "moderators"], columns: ["columns", "side"], sizes: ["sizes"], reqDone: ["done", "complete"], reqRefuse: ["refuse", "deny"], limit: ["limit", "max"],
-      langArg: ["lang", "languages"], soundsArg: ["sounds"], smileysArg: ["smileys", "emotes"], mentionsArg: ["mentions"], accessArg: ["access"],
+      soundsArg: ["sounds"], smileysArg: ["smileys", "emotes"], mentionsArg: ["mentions"], accessArg: ["access"],
       tasksView: ["tasks", "cowork"], challengesView: ["challenges", "challenge"], group: ["group"], byUser: ["users", "user"],
       add: ["add"], remove: ["remove", "del"], rename: ["rename"], joinFlag: ["join"], selfFlag: ["selfpoints"], clear: ["clear"],
       all: ["all"], absent: ["absent"], check: ["check"], strike: ["strike"], on: ["on"], off: ["off"],
@@ -267,11 +268,11 @@ window.FAELYN_WIDGET_LANG = {
     categories: {
       tasks: ["taches", "tâches", "tache", "tâche"], challenges: ["defis", "défis", "defi", "défi"], requests: ["demandes", "demande"],
       thanks: ["merci"], chat: ["chat", "tchat"], reactions: ["reactions", "réactions"], pomo: ["pomo", "pomodoro"],
-      notes: ["notes", "note"], layout: ["dispo", "disposition"], windows: ["fenetres", "fenêtres", "fenetre", "fenêtre"], presets: ["profils", "profil"], settings: ["reglages", "réglages", "admin"], help: ["aide"],
+      notes: ["notes", "note"], layout: ["dispo", "disposition"], windows: ["fenetres", "fenêtres", "fenetre", "fenêtre"], presets: ["profils", "profil"], settings: ["reglages", "réglages", "admin"], lang: ["langue", "langues", "lang"], help: ["aide"],
     },
     categoryLabels: {
       tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Vue chat",
-      reactions: "Réactions", pomo: "Pomodoro", notes: "Notes", layout: "Disposition", windows: "Fenêtres", presets: "Profils", settings: "Réglages",
+      reactions: "Réactions", pomo: "Pomodoro", notes: "Notes", layout: "Disposition", windows: "Fenêtres", presets: "Profils", settings: "Réglages", lang: "Langues",
     },
     actions: {
       add: ["ajout", "ajouter"], done: ["fait", "fini"], undo: ["rouvrir", "pasfait"], edit: ["modif", "modifier"],
@@ -289,7 +290,7 @@ window.FAELYN_WIDGET_LANG = {
     helpHints: {
       "tasks.add": "<texte>", "tasks.done": "[n]", "tasks.undo": "[n]", "tasks.edit": "<n> <texte>", "tasks.remove": "<n>",
       "tasks.clean.mod": "[tout|absents]", "tasks.clear": "@nom", "tasks.config": "oui|non", "tasks.config.check": "oui|non",
-      "tasks.config.strike": "oui|non", "tasks.config.langArg": "en fr",
+      "tasks.config.strike": "oui|non",
       "challenges.join": "<n>", "challenges.leave": "<n>", "challenges.points": "<n> +5", "challenges.add": "<nom>",
       "challenges.rename": "<n> <nom>", "challenges.remove": "<n>", "challenges.open": "<n> oui|non", "challenges.selfpoints": "<n> oui|non",
       "challenges.config": "oui|non", "challenges.config.group": "defis|utilisateurs",
@@ -308,6 +309,7 @@ window.FAELYN_WIDGET_LANG = {
       "notes.show": "<nom>", "notes.new": "<nom>", "notes.add": "<ligne markdown> (\\n = nouvelle ligne)", "notes.insert": "<n> <ligne>",
       "notes.edit": "<n> <ligne>", "notes.remove": "<n>", "notes.read": "[nom]", "notes.rename": "<nom>", "notes.delete": "[nom]",
       "notes.config": "oui|non",
+      "lang.": "[fr en] (la première par défaut)",
       "presets.save": "<nom>", "presets.load": "<nom>", "presets.remove": "<nom>",
       "settings.title": "<texte>|non|défaut", "settings.access": "toutlemonde|abonnes|vips|modos", "settings.background": "[#hex] 0.6",
       "settings.scroll": "40", "settings.inbox": "oui|non|questions oui|non", "settings.history": "oui|non",
@@ -317,7 +319,7 @@ window.FAELYN_WIDGET_LANG = {
       duration: ["duree", "durée", "temps"], threshold: ["seuil"], questionsArg: ["questions"], reactionsArg: ["reactions", "réactions"],
       everyone: ["toutlemonde"], subs: ["abonnes", "abonnés", "subs"], vips: ["vips", "vip"], mods: ["modos", "moderateurs", "modérateurs"], columns: ["colonnes"], sizes: ["tailles"], reqDone: ["fait", "fini"],
       reqRefuse: ["refus", "refuser"], limit: ["limite", "max"],
-      langArg: ["langue", "langues"], soundsArg: ["sons"], smileysArg: ["smileys", "emotes"], mentionsArg: ["mentions"], accessArg: ["acces", "accès"],
+      soundsArg: ["sons"], smileysArg: ["smileys", "emotes"], mentionsArg: ["mentions"], accessArg: ["acces", "accès"],
       tasksView: ["taches", "tâches", "cowork"], challengesView: ["defis", "défis", "defi", "défi"], group: ["groupe"],
       byUser: ["utilisateurs", "utilisateur"], add: ["ajout", "ajouter"], remove: ["suppr", "supprimer"], rename: ["renommer"],
       joinFlag: ["inscription"], selfFlag: ["autopoints"], clear: ["vider"],

@@ -86,6 +86,10 @@ window.FAELYN_COMMAND_EXAMPLES = {
       ["Auto mode", "streamer", "!pomo-config auto on", "!pomo-config auto off"],
       ["Skip phase", "streamer", "!pomo-skip"],
     ]],
+    ["Languages", [
+      ["Languages", "mod", "!lang en fr", "!lang en", "EN + FR", "EN only"],
+      ["Show the languages", "mod", "!lang"],
+    ]],
     ["Reactions, thanks & help", [
       ["Reactions (title + sounds)", "mod", "!reactions-config on", "!reactions-config off"],
       ["Reaction sounds only", "mod", "!reactions-config sounds on", "!reactions-config sounds off"],
@@ -186,6 +190,10 @@ window.FAELYN_COMMAND_EXAMPLES = {
       ["Minuteur", "streamer", "!pomo-pause", "!pomo-reprendre", "Pause", "Reprendre"],
       ["Mode auto", "streamer", "!pomo-config auto oui", "!pomo-config auto non"],
       ["Passer la phase", "streamer", "!pomo-passer"],
+    ]],
+    ["Langues", [
+      ["Langues", "mod", "!langue fr en", "!langue fr", "FR + EN", "FR seul"],
+      ["Voir les langues", "mod", "!langue"],
     ]],
     ["Réactions, merci & aide", [
       ["Réactions (titre + sons)", "mod", "!reactions-config oui", "!reactions-config non"],

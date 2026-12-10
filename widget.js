@@ -711,10 +711,11 @@
         const onOff = (b) => P(lang).args[b ? "on" : "off"][0];
         return reply("style", { check: onOff(state.check), strike: onOff(state.strike) });
       }
-      case "tasklang": {
+      case "langs": {
         if (!role.mod) return;
         const wanted = arg.toLowerCase().split(/[\s,]+/).filter((l) => LANGS[l]);
-        if (!wanted.length) return;
+        // Alone: the current languages (the first is the default).
+        if (!wanted.length) return reply("lang", { list: state.langs.map((l) => P(l).name).join(", ") });
         state.langs = [...new Set(wanted)];
         shown = 0;
         changed();

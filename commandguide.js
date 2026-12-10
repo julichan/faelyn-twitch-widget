@@ -51,7 +51,7 @@ window.FaelynCommandGuide = (opts) => {
       "tasks.undo": "Unchecks a task.", "tasks.edit": "Rewrites task n.", "tasks.remove": "Deletes task n.", "tasks.list": "Lists your tasks in chat.",
       "tasks.clean": "Removes your finished tasks (mods: all = everyone's, absent = people gone).", "tasks.clear": "Empties someone's list.",
       "tasks.reset": "Empties every list.", "tasks.config": "Shows / hides the tasks view.", "tasks.config.check": "Checkbox on finished tasks.",
-      "tasks.config.strike": "Strikes finished tasks through.", "tasks.config.langArg": "Languages of the widget (replies, overlay texts).",
+      "tasks.config.strike": "Strikes finished tasks through.",
       "challenges.": "Lists the challenges.", "challenges.list": "Lists the challenges.", "challenges.join": "Joins challenge n (when open).",
       "challenges.leave": "Leaves challenge n.", "challenges.points": "Adds / removes points (viewers: their own, if allowed; admins: @name n +5).",
       "challenges.add": "Creates a challenge.", "challenges.rename": "Renames challenge n.", "challenges.remove": "Deletes challenge n.",
@@ -90,13 +90,14 @@ window.FaelynCommandGuide = (opts) => {
       "settings.": "Help for the settings.", "settings.title": "Custom title (off = none, reset = from config).", "settings.access": "Who may use the widget.",
       "settings.background": "Background color and opacity.", "settings.scroll": "Scrolling speed.", "settings.inbox": "Inbox of messages to the streamer.",
       "settings.history": "Chat history in the control panel.",
+      "lang.": "Shows the widget's languages, or sets them (replies, overlay texts, command words); the first is the default.",
     },
     fr: {
       "tasks.": "Liste tes tâches dans le chat.", "tasks.add": "Ajoute une tâche ; sépare-en plusieurs avec ;", "tasks.done": "Coche une tâche (sans numéro : la première pas faite).",
       "tasks.undo": "Décoche une tâche.", "tasks.edit": "Réécrit la tâche n.", "tasks.remove": "Supprime la tâche n.", "tasks.list": "Liste tes tâches dans le chat.",
       "tasks.clean": "Retire tes tâches finies (modos : tout = celles de tous, absents = des personnes parties).", "tasks.clear": "Vide la liste de quelqu'un.",
       "tasks.reset": "Vide toutes les listes.", "tasks.config": "Affiche / cache la vue tâches.", "tasks.config.check": "Case cochée sur les tâches finies.",
-      "tasks.config.strike": "Barre les tâches finies.", "tasks.config.langArg": "Langues du widget (réponses, textes de l'overlay).",
+      "tasks.config.strike": "Barre les tâches finies.",
       "challenges.": "Liste les défis.", "challenges.list": "Liste les défis.", "challenges.join": "Rejoint le défi n (s'il est ouvert).",
       "challenges.leave": "Quitte le défi n.", "challenges.points": "Ajoute / retire des points (viewers : les leurs, si permis ; admins : @nom n +5).",
       "challenges.add": "Crée un défi.", "challenges.rename": "Renomme le défi n.", "challenges.remove": "Supprime le défi n.",
@@ -135,6 +136,7 @@ window.FaelynCommandGuide = (opts) => {
       "settings.": "Aide des réglages.", "settings.title": "Titre perso (non = aucun, défaut = celui de la config).", "settings.access": "Qui peut utiliser le widget.",
       "settings.background": "Couleur et opacité du fond.", "settings.scroll": "Vitesse de défilement.", "settings.inbox": "Boîte des messages au streamer.",
       "settings.history": "Historique du chat dans le panneau de contrôle.",
+      "lang.": "Affiche les langues du widget, ou les règle (réponses, textes de l'overlay, mots des commandes) ; la première est celle par défaut.",
     },
   };
 

@@ -31,6 +31,7 @@
   .block h3 small { color: var(--muted); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #conn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--card); font-size: 12px; }
   #conn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #langSel { flex: none; font-size: 11px; padding: 1px 3px; }
   #sceneName { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   #conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
   #conn.ok i { background: var(--ok); }
@@ -88,7 +89,7 @@
 <body>
   <!-- One column: status and tabs on top, the chosen tab in the middle, the command bar at the bottom. -->
   <div id="top">
-    <div id="conn"><i></i><span id="connText"></span><small id="sceneName"></small></div>
+    <div id="conn"><i></i><span id="connText"></span><small id="sceneName"></small><select id="langSel"></select></div>
     <nav id="tabs">
       <button data-tab="layout"><span class="ic">▦</span><span class="lb" data-t="layout"></span></button>
       <button data-tab="windows"><span class="ic">🪟</span><span class="lb" data-t="tabWindows"></span><b class="badge" id="winBadge"></b></button>

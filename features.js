@@ -17,7 +17,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // Enabled languages ("en", "fr", or any added in lang.js). Their command words work (English ones
   // always do); the bot replies in the language of the command used (see replyInFirstLanguage). With several, the overlay texts switch between them
   // (speed: languageSwitchSeconds in appearance.js).
-  // Mods change the list live with e.g. !f-tasks-config lang en fr / !f-taches-config langue fr.
+  // Mods change the list live with !f-lang en fr / !f-langue fr en (the first is the default).
   languages: ["en", "fr"],
 
   // true: the bot always replies in the first language of `languages` (help included), whatever words
