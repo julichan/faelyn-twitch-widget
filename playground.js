@@ -89,6 +89,11 @@
         ["List notes", "streamer", "!notes"],
       ]],
       ["Pomodoro", [
+        ["Ring style", "streamer", "!pomo-config style ring"], ["Tomato style", "streamer", "!pomo-config style tomato"],
+        ["Hourglass style", "streamer", "!pomo-config style hourglass"], ["Bar style", "streamer", "!pomo-config style bar"],
+        ["Astral style", "streamer", "!pomo-config style astral"], ["Tech style", "streamer", "!pomo-config style tech"],
+        ["Nature style", "streamer", "!pomo-config style nature"], ["Writing style", "streamer", "!pomo-config style writing"],
+        ["Reading style", "streamer", "!pomo-config style reading"],
         ["Session 12 s / 6 s × 3", "streamer", "!pomo-start 0.2 0.1 3", "!pomo-stop", "Start", "Stop"],
         ["Timer", "streamer", "!pomo-pause", "!pomo-resume", "Pause", "Resume"],
         ["Auto mode", "streamer", "!pomo-config auto on", "!pomo-config auto off"],
@@ -185,6 +190,11 @@
         ["Lister les notes", "streamer", "!notes"],
       ]],
       ["Pomodoro", [
+        ["Style anneau", "streamer", "!pomo-config style anneau"], ["Style tomate", "streamer", "!pomo-config style tomate"],
+        ["Style sablier", "streamer", "!pomo-config style sablier"], ["Style jauge", "streamer", "!pomo-config style jauge"],
+        ["Style astral", "streamer", "!pomo-config style astral"], ["Style tech", "streamer", "!pomo-config style tech"],
+        ["Style nature", "streamer", "!pomo-config style nature"], ["Style écriture", "streamer", "!pomo-config style ecriture"],
+        ["Style lecture", "streamer", "!pomo-config style lecture"],
         ["Session 12 s / 6 s × 3", "streamer", "!pomo-demarrer 0.2 0.1 3", "!pomo-arret", "Démarrer", "Arrêter"],
         ["Minuteur", "streamer", "!pomo-pause", "!pomo-reprendre", "Pause", "Reprendre"],
         ["Mode auto", "streamer", "!pomo-config auto oui", "!pomo-config auto non"],

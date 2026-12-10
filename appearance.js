@@ -4,6 +4,11 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // Reactions (!f-reactions-laugh…) briefly replace the title. The pomodoro, when shown, sits at the bottom of the card.
   title: "",
 
+  // Look of the pomodoro graphic (the "pomodoro" view): "ring" | "tomato" | "hourglass" | "bar" | "astral" |
+  // "tech" | "nature" | "writing" | "reading".
+  // Streamer/admins: !f-pomo-config style tomato, or the control panel.
+  pomodoroStyle: "ring",
+
   // Layout of the list area: split into several areas, each showing one view at a time (with its own side
   // label and scrolling). When more views are on than areas, an area switches between the views it holds.
   // areas: 1 to 6. direction: "rows" (stacked top to bottom) | "columns" (side by side).
@@ -71,7 +76,7 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
     // Challenge view: challenge names and points.
     challenge: "#f1f1f4",
     points: "#ffd166",
-    // Pomodoro graphic (the "pomodoro" view): the ring's color while focusing / on a break.
+    // Pomodoro graphic (the "pomodoro" view): its color while focusing / on a break.
     pomoFocus: "#ff6b5b",
     pomoBreak: "#3ccf7a",
   },

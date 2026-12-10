@@ -11,7 +11,9 @@
     en: {
       title: "Title", set: "Set", remove: "Remove", titleDefault: "Default (channel + clock)", fromConfig: "From config", views: "Views", tasks: "Tasks",
       challenges: "Challenges", requests: "Requests", notes: "Notes", pomoView: "Pomodoro graphic", groupBy: "Group challenges by", byChallenge: "challenge",
-      byUser: "user", pomodoro: "Pomodoro", focus: "Focus", break: "Break", cycles: "Cycles", start: "Start",
+      byUser: "user", pomoStyle: "Graphic style", styleRing: "Ring", styleTomato: "Tomato", styleHourglass: "Hourglass", styleBar: "Bar",
+      styleAstral: "Astral (moon)", styleTech: "Tech (HUD)", styleNature: "Nature (plant)", styleWriting: "Writing (quill)", styleReading: "Reading (book)",
+      pomodoro: "Pomodoro", focus: "Focus", break: "Break", cycles: "Cycles", start: "Start",
       pause: "Pause", resume: "Resume", skip: "Skip", stop: "Stop", auto: "Auto", show: "Show", clearAll: "Clear all",
       add: "Add", givePoints: "Give points (challenge, login, +5 / -5 / 10)", ok: "OK", moderation: "Moderation",
       cleanDone: "Clear finished tasks", resetTasks: "Reset all tasks", checkmark: "Checkmark", strike: "Strikethrough",
@@ -32,7 +34,9 @@
     fr: {
       title: "Titre", set: "Valider", remove: "Retirer", titleDefault: "Par défaut (chaîne + horloge)", fromConfig: "Celui de config", views: "Vues", tasks: "Tâches",
       challenges: "Défis", requests: "Demandes", notes: "Notes", pomoView: "Pomodoro graphique", groupBy: "Grouper les défis par", byChallenge: "défi",
-      byUser: "utilisateur", pomodoro: "Pomodoro", focus: "Concentration", break: "Pause", cycles: "Cycles",
+      byUser: "utilisateur", pomoStyle: "Style graphique", styleRing: "Anneau", styleTomato: "Tomate", styleHourglass: "Sablier", styleBar: "Jauge",
+      styleAstral: "Astral (lune)", styleTech: "Tech (HUD)", styleNature: "Nature (plante)", styleWriting: "Écriture (plume)", styleReading: "Lecture (livre)",
+      pomodoro: "Pomodoro", focus: "Concentration", break: "Pause", cycles: "Cycles",
       start: "Démarrer", pause: "Pause", resume: "Reprendre", skip: "Passer", stop: "Arrêter", auto: "Auto",
       show: "Afficher", clearAll: "Tout retirer", add: "Ajouter", givePoints: "Donner des points (défi, login, +5 / -5 / 10)",
       ok: "OK", moderation: "Modération", cleanDone: "Retirer les tâches finies", resetTasks: "Vider toutes les tâches",
@@ -164,6 +168,7 @@
     $("vChat").classList.toggle("on", !!s.views.chat);
     $("vNotes").classList.toggle("on", !!s.views.notes);
     $("vPomoView").classList.toggle("on", !!s.views.pomo);
+    if (s.pomoStyle && document.activeElement !== $("pStyle")) $("pStyle").value = s.pomoStyle;
     setInput("chatCount", s.chatCount || 8);
     const th = s.thanks || { present: 0, known: 0, live: false };
     $("thanksInfo").textContent = t("thanksInfo", { present: th.present, followers: th.followers || 0, known: th.known, live: t(th.live ? "live" : "offline"),
@@ -293,6 +298,7 @@
   $("pStart").onclick = () => send(`pomo-start ${$("pFocus").value || 25} ${$("pBreak").value || 5} ${$("pCycles").value || 4}`);
   $("pPause").onclick = () => send(state && state.pomo.paused ? "pomo-resume" : "pomo-pause");
   $("pSkip").onclick = () => send("pomo-skip");
+  $("pStyle").onchange = (e) => send(`pomo-config style ${e.target.value}`);
   $("pStop").onclick = (b) => confirmClick($("pStop"), () => send("pomo-stop"));
   $("pAuto").onclick = () => send(`pomo-config auto ${state && state.pomo.auto ? "off" : "on"}`);
   $("pShow").onclick = () => send(`pomo-config ${state && state.pomo.enabled ? "off" : "on"}`);

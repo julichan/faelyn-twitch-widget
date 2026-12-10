@@ -127,6 +127,117 @@
   .pr-dots circle { fill: none; stroke: var(--pc); stroke-width: 1.6; }
   .pr-dots circle.full { fill: var(--pc); }
   .pr-dots circle.now { fill: color-mix(in srgb, var(--pc) 45%, transparent); }
+  /* Text over a filled graphic keeps a dark halo so it stays readable. */
+  .pomoview:not([data-style="ring"]) .pr text { paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 4px; stroke-linejoin: round; }
+  .pomoview.paused .pt-level, .pomoview.paused .ph-sand, .pomoview.paused .pb-fill { animation: pr-blink 1.4s ease-in-out infinite; }
+  /* Tomato: the liquid level drops with the time left; its surface waves while running. */
+  .pomoview[data-style="tomato"][data-phase="idle"] { --pc: var(--pomo-focus); }
+  .pt-back { fill: color-mix(in srgb, var(--pc) 16%, transparent); }
+  .pt-level { transition: transform .25s linear; }
+  .pomoview.jump .pt-level { transition: transform .8s ease-out; }
+  .pt-wave { fill: var(--pc); animation: pt-wave 3s linear infinite; }
+  .pt-wave.back { opacity: .45; animation: pt-wave-back 5s linear infinite; }
+  @keyframes pt-wave { to { transform: translateX(-200px); } }
+  @keyframes pt-wave-back { from { transform: translate(-200px, -5px); } to { transform: translate(0, -5px); } }
+  .pomoview:not(.running) .pt-wave { animation-play-state: paused; }
+  .pt-shell { fill: none; stroke: var(--pc); stroke-width: 4; }
+  .pt-shine { fill: #fff; opacity: .28; }
+  .pt-leaves { transform-box: view-box; transform-origin: 100px 52px; }
+  .pt-leaves path { fill: #43b05c; }
+  .pt-leaves path.pt-stem { fill: none; stroke: #2e8b45; stroke-width: 4; stroke-linecap: round; }
+  .pomoview.running .pt-leaves { animation: pt-sway 2.4s ease-in-out infinite; }
+  @keyframes pt-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+  /* Hourglass: sand runs down; the glass flips over at each new phase. */
+  .ph-glass { fill: color-mix(in srgb, var(--pc) 10%, transparent); }
+  .ph-outline { fill: none; stroke: var(--secondary); stroke-width: 3; }
+  .ph-frame { fill: var(--secondary); }
+  .ph-sand { fill: var(--pc); transition: y .25s linear, height .25s linear; }
+  .ph-stream { stroke: var(--pc); stroke-width: 3; stroke-dasharray: 4 5; animation: ph-fall .5s linear infinite; transition: opacity .3s; }
+  @keyframes ph-fall { to { stroke-dashoffset: -9; } }
+  .ph-turn { transform-box: view-box; transform-origin: 100px 100px; }
+  .pomoview.flip .ph-turn { animation: ph-flip .8s ease-in-out; }
+  @keyframes ph-flip { from { transform: rotate(-180deg); } to { transform: rotate(0deg); } }
+  /* Bar: a gauge draining from the right, stripes moving inside. */
+  .pb-track { fill: color-mix(in srgb, var(--pc) 16%, transparent); }
+  .pb-fill { fill: var(--pc); }
+  .pb-stripes path { fill: #fff; opacity: .16; }
+  .pb-stripes { animation: pb-move 1.2s linear infinite; }
+  @keyframes pb-move { to { transform: translateX(20px); } }
+  .pomoview:not(.running) .pb-stripes { animation-play-state: paused; }
+  .pb-edge { fill: none; stroke: var(--pc); stroke-width: 2.5; }
+  .pomoview[data-style="bar"] .pr-time { font-size: 30px; }
+  .pomoview[data-style="hourglass"] .pr-time, .pomoview[data-style="tomato"] .pr-time { font-size: 34px; }
+  .pomoview.paused .pa-moon, .pomoview.paused .px-segs, .pomoview.paused .pn-plant, .pomoview.paused .pw-ink,
+  .pomoview.paused .pr2-line.now { animation: pr-blink 1.4s ease-in-out infinite; }
+  /* Astral: the moon wanes with the time left; stars twinkle, a satellite orbits, a shooting star now and then. */
+  .pa-stars circle { fill: #fff; animation: pa-twinkle 3s ease-in-out infinite; }
+  @keyframes pa-twinkle { 50% { opacity: .25; } }
+  .pa-shoot { stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 12 60; stroke-dashoffset: 12; opacity: 0;
+    animation: pa-shoot 9s ease-in 2s infinite; }
+  @keyframes pa-shoot { 0% { stroke-dashoffset: 12; opacity: 0; } 2% { opacity: .9; } 8% { stroke-dashoffset: -50; opacity: 0; } 100% { opacity: 0; } }
+  .pa-orbit { fill: none; stroke: color-mix(in srgb, var(--pc) 35%, transparent); stroke-width: 1; stroke-dasharray: 2 4; }
+  .pa-sat { transform-box: view-box; transform-origin: 100px 100px; transition: transform .25s linear, opacity .3s; }
+  .pa-sat circle { fill: var(--pc); filter: drop-shadow(0 0 4px var(--pc)); }
+  .pa-glow { fill: none; stroke: color-mix(in srgb, #fdf3c8 30%, transparent); stroke-width: 6; filter: blur(3px); }
+  .pa-moon { fill: #f6ecc4; }
+  .pa-crater { fill: #ddd0a0; opacity: .7; }
+  .pa-shadow { fill: #0c0a22; opacity: .94; transition: transform .25s linear; }
+  .pomoview.jump .pa-shadow { transition: transform .8s ease-out; }
+  /* Tech: segments light up with progress, rings spin, a scan line sweeps the hexagon. */
+  .pomoview[data-style="tech"] .pr text { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .px-disc { fill: color-mix(in srgb, var(--pc) 8%, transparent); stroke: color-mix(in srgb, var(--pc) 30%, transparent); stroke-width: 1; }
+  .px-spin { fill: none; stroke: var(--pc); stroke-width: 1.5; opacity: .55; transform-box: view-box; transform-origin: 100px 100px; }
+  .px-spin.a { stroke-dasharray: 18 10 4 10; animation: px-spin 12s linear infinite; }
+  .px-spin.b { stroke-dasharray: 3 7; animation: px-spin 8s linear infinite reverse; }
+  @keyframes px-spin { to { transform: rotate(360deg); } }
+  .pomoview:not(.running) .px-spin, .pomoview:not(.running) .px-scan { animation-play-state: paused; }
+  .px-segs line { stroke: color-mix(in srgb, var(--pc) 20%, transparent); stroke-width: 5; transition: stroke .4s; }
+  .px-segs line.on { stroke: var(--pc); filter: drop-shadow(0 0 3px var(--pc)); }
+  .px-hex { fill: color-mix(in srgb, var(--pc) 10%, transparent); stroke: var(--pc); stroke-width: 1.5; }
+  .px-scan { fill: var(--pc); opacity: .35; animation: px-scan 2.6s ease-in-out infinite alternate; }
+  @keyframes px-scan { from { transform: translateY(-56px); } to { transform: translateY(56px); } }
+  .px-pct { font-size: 12px; letter-spacing: .15em; fill: var(--pc) !important; }
+  /* Nature: the plant grows with the time gone by and blooms at the end; it sways in the breeze. */
+  .pn-disc { fill: color-mix(in srgb, var(--pc) 7%, transparent); }
+  .pn-sun line { stroke: #ffd166; stroke-width: 3; stroke-linecap: round; }
+  .pn-sun { transform-box: view-box; transform-origin: 160px 40px; animation: px-spin 20s linear infinite; }
+  .pn-sunball { fill: #ffd166; }
+  .pn-plant { transform-box: view-box; transform-origin: 100px 156px; }
+  .pomoview.running .pn-plant { animation: pn-sway 4s ease-in-out infinite; }
+  @keyframes pn-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+  .pn-stem { fill: none; stroke: #3f9d52; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .25s linear; }
+  .pn-leaf { fill: #4cbf62; stroke: #2e8b45; stroke-width: 1; }
+  .pn-petal { fill: #ff8fb1; }
+  .pn-heart { fill: #ffd166; }
+  .pn-pot { fill: #c46a3c; }
+  .pn-rim { fill: #d97c4a; }
+  /* Writing: handwritten lines appear as time goes by, the quill writing along; a new page each phase. */
+  .pw-sheet { fill: #fbf7ee; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
+  .pw-rule { stroke: #b9d3ea; stroke-width: 1; }
+  .pw-margin { stroke: #f0a0a0; stroke-width: 1.2; }
+  .pw-ink { fill: none; stroke: #2b3a8c; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .25s linear; }
+  .pw-penpos { transition: transform .25s linear; }
+  .pw-feather { fill: color-mix(in srgb, var(--pc) 80%, #fff); stroke: #2b2540; stroke-width: .8; }
+  .pw-shaft { stroke: #2b2540; stroke-width: 1.4; stroke-linecap: round; }
+  .pw-pen { transform-box: view-box; transform-origin: 0 0; }
+  .pomoview.running .pw-pen { animation: pw-scribble .35s ease-in-out infinite alternate; }
+  @keyframes pw-scribble { from { transform: rotate(-4deg) translateY(-1px); } to { transform: rotate(3deg) translateY(1px); } }
+  .pomoview.flip .pw-page { animation: pw-new .8s ease-out; }
+  @keyframes pw-new { from { transform: translate(60px, -10px) rotate(10deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pomoview[data-style="writing"] .pr text, .pomoview[data-style="reading"] .pr text.pr-time {
+    fill: #2b2540; stroke: rgba(255, 255, 255, .75); }
+  .pomoview[data-style="writing"] .pr-phase { fill: var(--pc) !important; }
+  /* Reading: lines read darken (the current one underlined), page stacks move across, a page turns now and then. */
+  .pr2-cover { fill: var(--pc); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
+  .pr2-stack { fill: #e8e0cc; stroke: #c8bfa8; stroke-width: 1; transition: transform .6s; }
+  .pr2-page, .pr2-turn { fill: #fbf7ee; stroke: #d8cfb8; stroke-width: 1; }
+  .pr2-line { stroke: #cfc8b8; stroke-width: 2.4; stroke-linecap: round; transition: stroke .5s; }
+  .pr2-line.read { stroke: #6d6680; }
+  .pr2-line.now { stroke: var(--pc); }
+  .pr2-spine { stroke: #b8ae96; stroke-width: 1.5; }
+  .pr2-turn { opacity: 0; transform-box: view-box; transform-origin: 100px 110px; }
+  .pomoview.running .pr2-turn { animation: pr2-turn 7s ease-in-out infinite; }
+  @keyframes pr2-turn { 0% { opacity: 1; transform: scaleX(1); } 18% { opacity: 1; transform: scaleX(-1); } 19%, 100% { opacity: 0; transform: scaleX(-1); } }
   #pomo { margin: 8px 0 0; padding-top: 6px; border-top: 2px solid var(--title-line); color: var(--title);
     font: bold var(--pomo-size)/1.2 var(--pomo-font); letter-spacing: .04em; text-transform: uppercase;
     font-variant-numeric: tabular-nums; }

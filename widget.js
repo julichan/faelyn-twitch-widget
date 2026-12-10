@@ -139,7 +139,19 @@
   const chatView = window.FaelynWidgetChat({ count: chatCount, fixedNameColor: () => !!(cfg.colors && cfg.colors.userName) });
   const pomoView = window.FaelynWidgetPomoView({
     pomo: () => state.pomo, remaining: (now) => pomoRemaining(now), fmtTime: (ms) => fmtTime(ms), ui: (k) => ui(k),
+    style: () => pomoStyle(),
   });
+  // Pomodoro graphic style: !f-pomo-config style …, else appearance.js pomodoroStyle.
+  const pomoStyle = () => {
+    const s = state.pomoStyle || cfg.pomodoroStyle;
+    return pomoView.STYLES.includes(s) ? s : "ring";
+  };
+  // A style word in any enabled language (lang.js pomoStyles) → its key.
+  const styleArg = (w) => {
+    const lw = String(w || "").toLowerCase();
+    for (const l of langPool()) for (const [k, words] of Object.entries(P(l).pomoStyles || {})) if (words.includes(lw)) return k;
+    return pomoView.STYLES.includes(lw) ? lw : null;
+  };
   const sentIds = new Set();
 
   function chatInput(msg, text) {
@@ -493,6 +505,14 @@
       if (opt === "on") { placePomoView(""); changed(); }
       else if (opt === "off") { state.views.pomo = false; changed(); }
       return reply("pomoGraphic", { state: P(lang).args[state.views.pomo ? "on" : "off"][0] });
+    }
+    if (cmd === "pomostyle") {
+      if (!role.admin) return;
+      const st = styleArg(arg.split(/\s+/)[0]);
+      if (st) { state.pomoStyle = st; changed(); }
+      const names = P(lang).pomoStyles || {};
+      const name = (k) => (names[k] || [k])[0];
+      return reply("pomoStyle", { style: name(pomoStyle()), list: pomoView.STYLES.map(name).join(", ") });
     }
     if (cmd === "preset") return role.admin ? presetCommand(arg, reply) : undefined;
     if (cmd === "access") {
@@ -1676,6 +1696,7 @@
       groups: areaGroups(winView("")),
       windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
       pomoWin: state.pomoWin || "",
+      pomoStyle: pomoStyle(),
       challenges: state.challenges.map((c, i) => ({
         n: i + 1, name: c.name, join: c.join, self: c.self,
         people: Object.keys(c.scores).filter((id) => users[id])
@@ -1897,6 +1918,7 @@
       notesShow: (state.notes && state.notes.current) || null,
       windows: state.windows || {},
       pomoWin: state.pomoWin || "",
+      pomoStyle: state.pomoStyle || null,
     }));
   }
 
@@ -1949,6 +1971,7 @@
       const pw = typeof s.pomoWin === "string" ? s.pomoWin : Object.keys(s.windows).find((n) => out[n] && s.windows[n].pomo) || "";
       state.pomoWin = out[pw] ? pw : "";
     }
+    if ("pomoStyle" in s) state.pomoStyle = pomoView.STYLES.includes(s.pomoStyle) ? s.pomoStyle : null;
     if (state.views.pomo) placePomoView("", false);
     else {
       const pv = Object.keys(state.windows || {}).find((n) => state.windows[n].views.includes("pomo"));

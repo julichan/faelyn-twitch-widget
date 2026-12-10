@@ -488,22 +488,41 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 
 Shortcuts: `!f-p-s 25 5 4` starts a session.
 
-**Pomodoro graphic:** instead of the line, the pomodoro can be a view of its own: a ring that drains as
-the phase runs (a dot travels along its end and the minute ticks go out), with the status and the time
-left written in the middle and the cycles as dots below. Tomato red while focusing, green on a break; it
-blinks while paused or waiting to start, and fills up when the session is done. It's a view like the
+**Pomodoro graphic:** instead of the line, the pomodoro can be a view of its own, animated with the time
+left in the phase, with the status and the time left written over it and the cycles as dots. Nine styles:
+
+- **Ring** (`ring` / `anneau`): a ring that drains, a dot travelling along its end, the minute ticks going out.
+- **Tomato** (`tomato` / `tomate`): a tomato emptying like a liquid, its surface waving and its leaves
+  swaying while the timer runs.
+- **Hourglass** (`hourglass` / `sablier`): sand running from the top bulb to the bottom; the glass flips
+  over at each new phase.
+- **Bar** (`bar` / `jauge`): a wide gauge draining from the right, stripes moving inside. Suits a wide strip.
+- **Astral** (`astral` / `astral`): a night sky; the moon wanes from full to new as the time runs out, a
+  satellite orbits with the time gone by, stars twinkle, a shooting star now and then.
+- **Tech** (`tech` / `tech`): a HUD; 48 segments light up with the progress, a percentage, rings spinning,
+  a scan line sweeping a hexagon, monospace digits.
+- **Nature** (`nature` / `nature`): a plant grows in its pot as time goes by: stem, leaves one by one, a
+  flower blooming at the end; it sways in the breeze under a turning sun.
+- **Writing** (`writing` / `ecriture`): a ruled sheet fills with handwritten lines as time goes by, the
+  quill writing along; a new page slides in at each new phase.
+- **Reading** (`reading` / `lecture`): an open book (cover in the phase color); the lines read darken, the
+  current one is underlined, the pages move from the right stack to the left, a page turns now and then.
+
+Tomato red while focusing, green on a break; it blinks while paused or waiting to start. It's a view like the
 others: give it its own area (`!f-layout-areas 2`, `!f-layout-place pomodoro 2`) or an extra window
 (`!f-windows-views right +pomodoro`). It fits the area's size.
 
 | English | Français | Effect |
 |---|---|---|
-| `!f-pomo-config graphic on` / `off` | `!f-pomo-config graphique oui` / `non` | Show the ring in the main card / back to the line |
+| `!f-pomo-config graphic on` / `off` | `!f-pomo-config graphique oui` / `non` | Show the graphic in the main card / back to the line |
+| `!f-pomo-config style tomato` | `!f-pomo-config style tomate` | Graphic style: ring, tomato, hourglass, bar, astral, tech, nature, writing, reading (alone: the current one) |
 
 - **One place only:** the pomodoro shows in a single window. The ring is in one window at a time
   (turning it on somewhere removes it from the others), and while it's shown no line appears anywhere.
 - Turning the ring on also shows the pomodoro; `!f-pomo-config off` hides it, ring included.
-- Colors: `pomoFocus` and `pomoBreak` in `appearance.js` → `colors`. Starting view: `views.pomodoro` in `features.js`.
-- Control panel: **Pomodoro graphic** button with the views.
+- Colors: `pomoFocus` and `pomoBreak` in `appearance.js` → `colors`; starting style: `pomodoroStyle` in
+  `appearance.js`; starting view: `views.pomodoro` in `features.js`. The style is kept in presets.
+- Control panel: **Pomodoro graphic** button with the views, and a **Graphic style** menu in the Pomodoro section.
 
 - **Session:** focus 1 → break → focus 2 → … → last focus → done. There's no break after the last
   focus.

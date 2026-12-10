@@ -1,6 +1,12 @@
 window.FAELYN_WIDGET_LANG = {
   en: {
     name: "English",
+    // Pomodoro graphic styles (!f-pomo-config style <word>).
+    pomoStyles: {
+      ring: ["ring", "circle"], tomato: ["tomato"], hourglass: ["hourglass", "sand"], bar: ["bar", "gauge"],
+      astral: ["astral", "moon", "space"], tech: ["tech", "hud", "digital"], nature: ["nature", "plant", "natural"],
+      writing: ["writing", "quill", "pen"], reading: ["reading", "book"],
+    },
     // Chat commands are !f-<category>-<action>: category and action words (the first is the one shown).
     categories: {
       tasks: ["tasks", "task"], challenges: ["challenges", "challenge"], requests: ["requests", "request", "req"],
@@ -37,7 +43,7 @@ window.FAELYN_WIDGET_LANG = {
       "reactions.config": "on|off", "reactions.config.soundsArg": "on|off|threshold <n>",
       "reactions.config.smileysArg": "only|any|off|add|remove|list|clear", "reactions.config.duration": "<s>",
       "reactions.config.mentionsArg": "on|off", "reactions.config.accessArg": "everyone|subs|vips|mods",
-      "pomo.": "(status)", "pomo.start": "[focus break cycles]", "pomo.config": "on|off", "pomo.config.auto": "on|off", "pomo.config.cycles": "<n>", "pomo.config.graphicArg": "on|off",
+      "pomo.": "(status)", "pomo.start": "[focus break cycles]", "pomo.config": "on|off", "pomo.config.auto": "on|off", "pomo.config.cycles": "<n>", "pomo.config.graphicArg": "on|off", "pomo.config.styleArg": "ring|tomato|hourglass|bar|astral|tech|nature|writing|reading",
       "layout.": "[window] (show)", "layout.areas": "<n> [window]", "layout.rows": "[window]", "layout.columns": "[window]",
       "layout.sizes": "a b… [window]", "layout.place": "<view> <area>|auto [window]", "layout.reset": "[window]",
       "windows.": "(list)", "windows.views": "<name> <view…>|none|+view|-view", "windows.title": "<name> on|off",
@@ -50,7 +56,7 @@ window.FAELYN_WIDGET_LANG = {
       "settings.scroll": "40", "settings.inbox": "on|off|questions on|off", "settings.history": "on|off",
     },
     args: {
-      reset: ["reset", "default"], requestsView: ["requests"], only: ["only"], any: ["any"], thanksView: ["thanks"], chatView: ["chat"], notesView: ["notes"], pomoView: ["pomodoro", "pomo"], graphicArg: ["graphic", "ring"], none: ["none"], mainWin: ["main"], rows: ["rows", "stacked"], save: ["save"], load: ["load"], list: ["list"], duration: ["duration", "time"], threshold: ["threshold", "min"],
+      reset: ["reset", "default"], requestsView: ["requests"], only: ["only"], any: ["any"], thanksView: ["thanks"], chatView: ["chat"], notesView: ["notes"], pomoView: ["pomodoro", "pomo"], graphicArg: ["graphic"], styleArg: ["style", "look"], none: ["none"], mainWin: ["main"], rows: ["rows", "stacked"], save: ["save"], load: ["load"], list: ["list"], duration: ["duration", "time"], threshold: ["threshold", "min"],
       questionsArg: ["questions"], reactionsArg: ["reactions"], everyone: ["everyone"], subs: ["subs", "subscribers"], vips: ["vips", "vip"],
       mods: ["mods", "moderators"], columns: ["columns", "side"], sizes: ["sizes"], reqDone: ["done", "complete"], reqRefuse: ["refuse", "deny"], limit: ["limit", "max"],
       langArg: ["lang", "languages"], soundsArg: ["sounds"], smileysArg: ["smileys", "emotes"], mentionsArg: ["mentions"], accessArg: ["access"],
@@ -122,6 +128,7 @@ window.FAELYN_WIDGET_LANG = {
       windowTitle: "Window {name}: title {state}.",
       windowPomo: "Pomodoro bar in window {name}: {state} (it shows in one window only).",
       pomoGraphic: "Pomodoro graphic in the main card: {state} (one window only; no bar while it shows).",
+      pomoStyle: "Pomodoro graphic style: {style}. Styles: {list}.",
       windowRemoved: "Window {name} removed.",
       windowNotFound: "No window named {name}. {p}windows lists them.",
       windowBadName: "“{name}” can't be a window name: use letters, digits, - or _ (20 max), not a number or a command word.",
@@ -246,6 +253,11 @@ window.FAELYN_WIDGET_LANG = {
   },
   fr: {
     name: "Français",
+    pomoStyles: {
+      ring: ["anneau", "cercle"], tomato: ["tomate"], hourglass: ["sablier"], bar: ["jauge", "barre"],
+      astral: ["astral", "lune", "espace"], tech: ["tech", "hud", "numerique", "numérique"], nature: ["nature", "plante", "naturel"],
+      writing: ["ecriture", "écriture", "plume"], reading: ["lecture", "livre"],
+    },
     categories: {
       tasks: ["taches", "tâches", "tache", "tâche"], challenges: ["defis", "défis", "defi", "défi"], requests: ["demandes", "demande"],
       thanks: ["merci"], chat: ["chat", "tchat"], reactions: ["reactions", "réactions"], pomo: ["pomo", "pomodoro"],
@@ -282,7 +294,7 @@ window.FAELYN_WIDGET_LANG = {
       "reactions.config": "oui|non", "reactions.config.soundsArg": "oui|non|seuil <n>",
       "reactions.config.smileysArg": "seuls|tous|non|ajout|suppr|liste|vider", "reactions.config.duration": "<s>",
       "reactions.config.mentionsArg": "oui|non", "reactions.config.accessArg": "toutlemonde|abonnes|vips|modos",
-      "pomo.": "(état)", "pomo.start": "[concentration pause cycles]", "pomo.config": "oui|non", "pomo.config.auto": "oui|non", "pomo.config.cycles": "<n>", "pomo.config.graphicArg": "oui|non",
+      "pomo.": "(état)", "pomo.start": "[concentration pause cycles]", "pomo.config": "oui|non", "pomo.config.auto": "oui|non", "pomo.config.cycles": "<n>", "pomo.config.graphicArg": "oui|non", "pomo.config.styleArg": "anneau|tomate|sablier|jauge|astral|tech|nature|ecriture|lecture",
       "layout.": "[fenêtre] (afficher)", "layout.areas": "<n> [fenêtre]", "layout.rows": "[fenêtre]", "layout.columns": "[fenêtre]",
       "layout.sizes": "a b… [fenêtre]", "layout.place": "<vue> <zone>|auto [fenêtre]", "layout.reset": "[fenêtre]",
       "windows.": "(liste)", "windows.views": "<nom> <vue…>|aucune|+vue|-vue", "windows.title": "<nom> oui|non",
@@ -295,7 +307,7 @@ window.FAELYN_WIDGET_LANG = {
       "settings.scroll": "40", "settings.inbox": "oui|non|questions oui|non", "settings.history": "oui|non",
     },
     args: {
-      reset: ["defaut", "défaut", "reinitialiser", "réinitialiser"], requestsView: ["demandes"], only: ["seuls", "seulement", "uniquement"], any: ["partout", "nimporte"], thanksView: ["merci"], chatView: ["chat", "tchat"], notesView: ["notes"], pomoView: ["pomodoro", "pomo"], graphicArg: ["graphique", "anneau"], none: ["aucune", "aucun", "rien"], mainWin: ["principale", "main"], rows: ["lignes", "empile", "empilé"], save: ["sauver", "sauvegarder", "enregistrer"], load: ["charger"], list: ["liste"],
+      reset: ["defaut", "défaut", "reinitialiser", "réinitialiser"], requestsView: ["demandes"], only: ["seuls", "seulement", "uniquement"], any: ["partout", "nimporte"], thanksView: ["merci"], chatView: ["chat", "tchat"], notesView: ["notes"], pomoView: ["pomodoro", "pomo"], graphicArg: ["graphique"], styleArg: ["style", "apparence"], none: ["aucune", "aucun", "rien"], mainWin: ["principale", "main"], rows: ["lignes", "empile", "empilé"], save: ["sauver", "sauvegarder", "enregistrer"], load: ["charger"], list: ["liste"],
       duration: ["duree", "durée", "temps"], threshold: ["seuil"], questionsArg: ["questions"], reactionsArg: ["reactions", "réactions"],
       everyone: ["toutlemonde"], subs: ["abonnes", "abonnés", "subs"], vips: ["vips", "vip"], mods: ["modos", "moderateurs", "modérateurs"], columns: ["colonnes"], sizes: ["tailles"], reqDone: ["fait", "fini"],
       reqRefuse: ["refus", "refuser"], limit: ["limite", "max"],
@@ -370,6 +382,7 @@ window.FAELYN_WIDGET_LANG = {
       windowTitle: "Fenêtre {name} : titre {state}.",
       windowPomo: "Barre pomodoro dans la fenêtre {name} : {state} (une seule fenêtre à la fois).",
       pomoGraphic: "Pomodoro graphique dans la carte principale : {state} (une seule fenêtre ; pas de barre tant qu'il est affiché).",
+      pomoStyle: "Style du pomodoro graphique : {style}. Styles : {list}.",
       windowRemoved: "Fenêtre {name} supprimée.",
       windowNotFound: "Aucune fenêtre nommée {name}. {p}fenetres les liste.",
       windowBadName: "« {name} » ne peut pas être un nom de fenêtre : lettres, chiffres, - ou _ (20 max), pas un nombre ni un mot de commande.",

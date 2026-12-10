@@ -110,6 +110,7 @@ window.FAELYN_WIDGET_COMMANDS = {
         auto: { who: "admin", cmd: "pomo", pre: "auto" },
         cycles: { who: "admin", cmd: "pomo", pre: "cycles" },
         graphicArg: { who: "admin", cmd: "pomoview" },
+        styleArg: { who: "admin", cmd: "pomostyle" },
       },
     },
   },
