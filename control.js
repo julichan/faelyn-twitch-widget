@@ -10,7 +10,7 @@
   const TEXT = {
     en: {
       title: "Title", set: "Set", remove: "Remove", titleDefault: "Default (channel + clock)", fromConfig: "From config", views: "Views", tasks: "Tasks",
-      challenges: "Challenges", requests: "Requests", notes: "Notes", groupBy: "Group challenges by", byChallenge: "challenge",
+      challenges: "Challenges", requests: "Requests", notes: "Notes", pomoView: "Pomodoro graphic", groupBy: "Group challenges by", byChallenge: "challenge",
       byUser: "user", pomodoro: "Pomodoro", focus: "Focus", break: "Break", cycles: "Cycles", start: "Start",
       pause: "Pause", resume: "Resume", skip: "Skip", stop: "Stop", auto: "Auto", show: "Show", clearAll: "Clear all",
       add: "Add", givePoints: "Give points (challenge, login, +5 / -5 / 10)", ok: "OK", moderation: "Moderation",
@@ -31,7 +31,7 @@
     },
     fr: {
       title: "Titre", set: "Valider", remove: "Retirer", titleDefault: "Par défaut (chaîne + horloge)", fromConfig: "Celui de config", views: "Vues", tasks: "Tâches",
-      challenges: "Défis", requests: "Demandes", notes: "Notes", groupBy: "Grouper les défis par", byChallenge: "défi",
+      challenges: "Défis", requests: "Demandes", notes: "Notes", pomoView: "Pomodoro graphique", groupBy: "Grouper les défis par", byChallenge: "défi",
       byUser: "utilisateur", pomodoro: "Pomodoro", focus: "Concentration", break: "Pause", cycles: "Cycles",
       start: "Démarrer", pause: "Pause", resume: "Reprendre", skip: "Passer", stop: "Arrêter", auto: "Auto",
       show: "Afficher", clearAll: "Tout retirer", add: "Ajouter", givePoints: "Donner des points (défi, login, +5 / -5 / 10)",
@@ -163,6 +163,7 @@
     $("vThanks").classList.toggle("on", !!s.views.thanks);
     $("vChat").classList.toggle("on", !!s.views.chat);
     $("vNotes").classList.toggle("on", !!s.views.notes);
+    $("vPomoView").classList.toggle("on", !!s.views.pomo);
     setInput("chatCount", s.chatCount || 8);
     const th = s.thanks || { present: 0, known: 0, live: false };
     $("thanksInfo").textContent = t("thanksInfo", { present: th.present, followers: th.followers || 0, known: th.known, live: t(th.live ? "live" : "offline"),
@@ -283,6 +284,7 @@
   $("vChallenges").onclick = () => send(`challenges-config ${state && state.views.challenges ? "off" : "on"}`);
   $("vRequests").onclick = () => send(`requests-config ${state && state.views.requests ? "off" : "on"}`);
   $("vNotes").onclick = () => send(`notes-config ${state && state.views.notes ? "off" : "on"}`);
+  $("vPomoView").onclick = () => send(`pomo-config graphic ${state && state.views.pomo ? "off" : "on"}`);
   $("vChat").onclick = () => send(`chat-config ${state && state.views.chat ? "off" : "on"}`);
   $("chatCount").onchange = (e) => { const n = parseInt(e.target.value, 10); if (n > 0) send(`chat-config ${n}`); };
   $("vThanks").onclick = () => send(`thanks-config ${state && state.views.thanks ? "off" : "on"}`);

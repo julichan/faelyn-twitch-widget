@@ -37,7 +37,8 @@
 
   const cfgLangs = validLangs(cfg.languages ?? cfg.language);
   const cv = cfg.views || {};
-  const cfgViews = { tasks: !!cv.tasks, challenges: !!cv.challenges, requests: !!cv.requests, thanks: !!cv.thanks, chat: !!cv.chat, notes: !!cv.notes };
+  const cfgViews = { tasks: !!cv.tasks, challenges: !!cv.challenges, requests: !!cv.requests, thanks: !!cv.thanks, chat: !!cv.chat, notes: !!cv.notes,
+    ...(cv.pomodoro ? { pomo: true } : {}) };
   const cfgGroup = cv.groupChallengesBy === "user" ? "user" : "challenge";
   const cfgSig = JSON.stringify([cfgLangs, cfg.checkmark !== false, !!cfg.strikethrough, cfgViews, cfgGroup]);
   let state = load();
@@ -136,6 +137,9 @@
     .map((x) => String(x).toLowerCase().replace(/^@/, "")));
   const chatCount = () => Math.round(state.chatCount || clampNum(chatCfg.count, 1, 30, 8));
   const chatView = window.FaelynWidgetChat({ count: chatCount, fixedNameColor: () => !!(cfg.colors && cfg.colors.userName) });
+  const pomoView = window.FaelynWidgetPomoView({
+    pomo: () => state.pomo, remaining: (now) => pomoRemaining(now), fmtTime: (ms) => fmtTime(ms), ui: (k) => ui(k),
+  });
   const sentIds = new Set();
 
   function chatInput(msg, text) {
@@ -194,10 +198,10 @@
       lang: state.langs[0],
     };
   }
-  const VIEW_ORDER = ["tasks", "challenges", "requests", "thanks", "chat", "notes"];
-  const VIEW_LABELS = { tasks: "viewTasks", challenges: "viewChallenges", requests: "viewRequests", thanks: "viewThanks", chat: "viewChat", notes: "viewNotes" };
-  const VIEW_EMPTY = { tasks: "emptyList", challenges: "noChallenges", requests: "noRequests", thanks: "noThanks", chat: "noChat", notes: "noNotes" };
-  const VIEW_ARGS = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat", notesView: "notes" };
+  const VIEW_ORDER = ["tasks", "challenges", "requests", "thanks", "chat", "notes", "pomo"];
+  const VIEW_LABELS = { tasks: "viewTasks", challenges: "viewChallenges", requests: "viewRequests", thanks: "viewThanks", chat: "viewChat", notes: "viewNotes", pomo: "viewPomo" };
+  const VIEW_EMPTY = { tasks: "emptyList", challenges: "noChallenges", requests: "noRequests", thanks: "noThanks", chat: "noChat", notes: "noNotes", pomo: "viewPomo" };
+  const VIEW_ARGS = { tasksView: "tasks", challengesView: "challenges", requestsView: "requests", thanksView: "thanks", chatView: "chat", notesView: "notes", pomoView: "pomo" };
   const MAX_AREAS = 6;
   const lc = cfg.layout || {};
 
@@ -241,19 +245,32 @@
       const name = String(n).toLowerCase().trim();
       if (!WIN_NAME.test(name) || /^\d+$/.test(name) || name === "main" || !c || Object.keys(out).length >= MAX_WINDOWS) continue;
       out[name] = {
-        views: VIEW_ORDER.filter((v) => Array.isArray(c.views) && c.views.includes(v)),
+        views: VIEW_ORDER.filter((v) => Array.isArray(c.views) && (c.views.includes(v) || (v === "pomo" && c.views.includes("pomodoro")))),
         layout: normLayout({ count: c.areas, direction: c.direction, sizes: c.sizes, assign: c.assign }),
         title: !!c.title,
-        pomo: !!c.pomodoro,
       };
     }
     return out;
   }
   const windowsSig = JSON.stringify(cfg.windows || {});
+  // The pomodoro bar shows in one window only: "" = the main one, else an extra window's name.
+  function cfgPomoWin() {
+    const ws = cfgWindows();
+    for (const [n, c] of Object.entries(cfg.windows || {})) {
+      const k = String(n).toLowerCase().trim();
+      if (ws[k] && c && c.pomodoro) return k;
+    }
+    return "";
+  }
   if (state.windowsSig !== windowsSig || !state.windows || typeof state.windows !== "object") {
     state.windows = cfgWindows();
+    state.pomoWin = cfgPomoWin();
     state.windowsSig = windowsSig;
   }
+  if (typeof state.pomoWin !== "string" || (state.pomoWin && !state.windows[state.pomoWin])) {
+    state.pomoWin = Object.keys(state.windows).find((n) => state.windows[n].pomo) || "";
+  }
+  for (const w of Object.values(state.windows)) delete w.pomo;
 
   const pomoSig = JSON.stringify(pc);
   if (state.pomoSig !== pomoSig || !state.pomo) {
@@ -470,6 +487,13 @@
     if (cmd.startsWith("notes:")) return notes.run(cmd.slice(6), { arg, reply });
     if (cmd.startsWith("win:")) return role.admin ? windowsCommand(cmd.slice(4), arg, lang, reply) : undefined;
     if (cmd === "layout") return role.admin ? layoutCommand(arg, lang, reply) : undefined;
+    if (cmd === "pomoview") {
+      if (!role.admin) return;
+      const opt = normArg(arg.split(/\s+/)[0] || "");
+      if (opt === "on") { placePomoView(""); changed(); }
+      else if (opt === "off") { state.views.pomo = false; changed(); }
+      return reply("pomoGraphic", { state: P(lang).args[state.views.pomo ? "on" : "off"][0] });
+    }
     if (cmd === "preset") return role.admin ? presetCommand(arg, reply) : undefined;
     if (cmd === "access") {
       if (!role.admin) return;
@@ -1064,6 +1088,7 @@
     }
     if (moved) { save(); schedulePanelState(); }
     renderTitle();
+    pomoView.update();
   }
 
   function pomoCommand(arg, cmdLang, baseReply) {
@@ -1390,7 +1415,7 @@
   const COLOR_VARS = {
     title: "--title", titleLine: "--title-line", userName: "--user", number: "--number", text: "--text",
     doneText: "--done-text", secondary: "--secondary", checkbox: "--checkbox", done: "--done", checkmark: "--checkmark",
-    challenge: "--challenge", points: "--points",
+    challenge: "--challenge", points: "--points", pomoFocus: "--pomo-focus", pomoBreak: "--pomo-break",
   };
 
   function parseHex(hex) {
@@ -1558,7 +1583,7 @@
     const win = myWin();
     h.hidden = !(win && win.title);
     const pe = document.getElementById("pomo");
-    const ptext = state.pomo.enabled && win && win.pomo ? pomoText(displayLang()) : "";
+    const ptext = state.pomo.enabled && win && win.pomo && !viewOn("pomo") ? pomoText(displayLang()) : "";
     if (pe.textContent !== ptext) pe.textContent = ptext;
     pe.hidden = !ptext;
     pe.dataset.phase = ptext ? state.pomo.phase : "";
@@ -1650,6 +1675,7 @@
       layout: state.layout,
       groups: areaGroups(winView("")),
       windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
+      pomoWin: state.pomoWin || "",
       challenges: state.challenges.map((c, i) => ({
         n: i + 1, name: c.name, join: c.join, self: c.self,
         people: Object.keys(c.scores).filter((id) => users[id])
@@ -1695,14 +1721,24 @@
   // A window as drawn: { views: { tasks: true… }, layout, title, pomo }. "" = the main window (always has
   // the title and pomodoro); an extra one not set up (yet) = null.
   function winView(name) {
-    if (!name) return { views: state.views, layout: state.layout, title: true, pomo: true };
+    if (!name) return { views: state.views, layout: state.layout, title: true, pomo: !state.pomoWin };
     const w = (state.windows || {})[name];
-    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, pomo: w.pomo } : null;
+    return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, pomo: state.pomoWin === name } : null;
   }
   const myWin = () => winView(WINDOW);
+  // The pomodoro view is in one window at a time ("" = the main one): putting it somewhere removes it
+  // from the others, and shows the pomodoro.
+  function placePomoView(where, enable = true) {
+    state.views.pomo = where === "";
+    for (const [n, w] of Object.entries(state.windows || {})) {
+      const want = n === where;
+      if (want !== w.views.includes("pomo")) w.views = VIEW_ORDER.filter((v) => (v === "pomo" ? want : w.views.includes(v)));
+    }
+    if (enable) state.pomo.enabled = true;
+  }
   // On in the main window or in any extra one: commands for it work.
   const viewOn = (v) => !!state.views[v] || Object.values(state.windows || {}).some((w) => w.views.includes(v));
-  const activeViews = (w = myWin()) => (w ? VIEW_ORDER.filter((v) => w.views[v]) : []);
+  const activeViews = (w = myWin()) => (w ? VIEW_ORDER.filter((v) => w.views[v] && (v !== "pomo" || state.pomo.enabled)) : []);
   const areas = [];
   const viewShown = (v) => areas.some((a) => a.current === v && !a.el.hidden);
 
@@ -1765,6 +1801,7 @@
       case "thanks": return thanks.render(root);
       case "chat": return chatView.render(root);
       case "notes": return notes.render(root);
+      case "pomo": return pomoView.render(root);
       default: return 0;
     }
   }
@@ -1859,6 +1896,7 @@
       reqMaxPerUser: state.reqMaxPerUser || null,
       notesShow: (state.notes && state.notes.current) || null,
       windows: state.windows || {},
+      pomoWin: state.pomoWin || "",
     }));
   }
 
@@ -1905,9 +1943,16 @@
       const out = {};
       for (const [n, w] of Object.entries(s.windows)) {
         if (!WIN_NAME.test(n) || !w || Object.keys(out).length >= MAX_WINDOWS) continue;
-        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title, pomo: !!w.pomo };
+        out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title };
       }
       state.windows = out;
+      const pw = typeof s.pomoWin === "string" ? s.pomoWin : Object.keys(s.windows).find((n) => out[n] && s.windows[n].pomo) || "";
+      state.pomoWin = out[pw] ? pw : "";
+    }
+    if (state.views.pomo) placePomoView("", false);
+    else {
+      const pv = Object.keys(state.windows || {}).find((n) => state.windows[n].views.includes("pomo"));
+      if (pv) placePomoView(pv, false);
     }
     if ("reqMaxPerUser" in s) state.reqMaxPerUser = s.reqMaxPerUser ? Math.round(clampNum(s.reqMaxPerUser, 1, 20, 1)) : null;
     applyTheme();
@@ -2047,27 +2092,40 @@
           if (diff && tok[0] === "-") set.delete(v);
           else set.add(v);
         }
-        if (!w) w = W[name] = { views: [], layout: normLayout({}), title: false, pomo: false };
+        if (!w) w = W[name] = { views: [], layout: normLayout({}), title: false };
         w.views = VIEW_ORDER.filter((v) => set.has(v));
+        if (set.has("pomo")) placePomoView(name);
         changed();
         return reply("windowViews", { name, views: winViewsText(w, lang) });
       }
-      case "title":
-      case "pomo": {
+      case "title": {
         const w = W[name];
         if (!w) return reply("windowNotFound", { name: toks[0] || "?" });
         const opt = normArg(toks[1] || "");
-        if (opt === "on" || opt === "off") { w[action] = opt === "on"; changed(); }
-        return reply(action === "title" ? "windowTitle" : "windowPomo", { name, state: onOff(w[action]) });
+        if (opt === "on" || opt === "off") { w.title = opt === "on"; changed(); }
+        return reply("windowTitle", { name, state: onOff(w.title) });
+      }
+      // The bar has one home: "on" moves it to this window, "off" sends it back to the main one.
+      case "pomo": {
+        const main = isMainWord(name);
+        if (!main && !W[name]) return reply("windowNotFound", { name: toks[0] || "?" });
+        const where = main ? "" : name;
+        const opt = normArg(toks[1] || "");
+        if (opt === "on") state.pomoWin = where;
+        else if (opt === "off" && state.pomoWin === where) state.pomoWin = "";
+        if (opt === "on" || opt === "off") changed();
+        return reply("windowPomo", { name: main ? P(lang).args.mainWin[0] : name, state: onOff(state.pomoWin === where) });
       }
       case "remove": {
         if (!W[name]) return reply("windowNotFound", { name: toks[0] || "?" });
         delete W[name];
+        if (state.pomoWin === name) state.pomoWin = "";
         changed();
         return reply("windowRemoved", { name });
       }
       case "reset":
         state.windows = cfgWindows();
+        state.pomoWin = cfgPomoWin();
         changed();
         return reply("windowsReset");
     }
@@ -2332,7 +2390,7 @@
       const vs = params.has("views") ? params.get("views").split(",") : ["tasks"];
       state = {
         seq: 0, langs, check: flag("check", state.check), strike: flag("strike", state.strike), cfgSig, pomo, users: {},
-        views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat"), notes: vs.includes("notes") },
+        views: { tasks: vs.includes("tasks"), challenges: vs.includes("challenges"), requests: vs.includes("requests"), thanks: vs.includes("thanks"), chat: vs.includes("chat"), notes: vs.includes("notes"), pomo: vs.includes("pomo") },
         requests: [], windows: {},
         groupBy: params.get("group") === "user" ? "user" : "challenge", challenges: [],
       };

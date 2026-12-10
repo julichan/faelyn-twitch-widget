@@ -115,7 +115,8 @@ How it works: the main source (no `?window`) still does everything: it reads cha
 saves, plays the sounds, answers. Extra windows only **display** what it saved (they follow it within a
 fraction of a second), so the main source must stay in the scene collection, even hidden, and keep
 **Shutdown source when not visible** unchecked. Up to 6 extra windows; a view can be in several windows at
-once, and in the main card too. A window shows no title or pomodoro unless switched on; reactions
+once, and in the main card too, except the pomodoro, which shows in one window only (see below). A
+window shows no title unless switched on; reactions
 (laugh, applause…) appear in the main card's title only. A window not created yet shows a red bar saying
 which command creates it.
 
@@ -125,7 +126,7 @@ which command creates it.
 | `!f-windows-views right chat notes` | `!f-fenetres-vues droite chat notes` | Creates the window or sets its views (`none` = no view) |
 | `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
 | `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
-| `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Shows the pomodoro in that window |
+| `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
 | `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (its OBS source shows the red bar) |
 | `!f-windows-reset` | `!f-fenetres-reset` | Back to `windows` in `appearance.js` |
 
@@ -487,6 +488,23 @@ maximum. **Only the streamer and `whoCanAdmin` users** can control it; moderator
 
 Shortcuts: `!f-p-s 25 5 4` starts a session.
 
+**Pomodoro graphic:** instead of the line, the pomodoro can be a view of its own: a ring that drains as
+the phase runs (a dot travels along its end and the minute ticks go out), with the status and the time
+left written in the middle and the cycles as dots below. Tomato red while focusing, green on a break; it
+blinks while paused or waiting to start, and fills up when the session is done. It's a view like the
+others: give it its own area (`!f-layout-areas 2`, `!f-layout-place pomodoro 2`) or an extra window
+(`!f-windows-views right +pomodoro`). It fits the area's size.
+
+| English | Français | Effect |
+|---|---|---|
+| `!f-pomo-config graphic on` / `off` | `!f-pomo-config graphique oui` / `non` | Show the ring in the main card / back to the line |
+
+- **One place only:** the pomodoro shows in a single window. The ring is in one window at a time
+  (turning it on somewhere removes it from the others), and while it's shown no line appears anywhere.
+- Turning the ring on also shows the pomodoro; `!f-pomo-config off` hides it, ring included.
+- Colors: `pomoFocus` and `pomoBreak` in `appearance.js` → `colors`. Starting view: `views.pomodoro` in `features.js`.
+- Control panel: **Pomodoro graphic** button with the views.
+
 - **Session:** focus 1 → break → focus 2 → … → last focus → done. There's no break after the last
   focus.
 - **Without auto mode**, each phase waits at its start (`⏸`) until `!f-pomo-resume`; the bot says so
@@ -565,7 +583,7 @@ show `connection.js` on stream.**
 Save the current display settings under a name and restore them in one go, e.g. "Study session" (tasks +
 pomodoro, 2 areas) vs "Just chatting" (chat + requests).
 
-- **Kept in a preset:** views and challenge grouping, layout, extra windows (views, layout, title, pomodoro), title, languages, checkmark / strikethrough,
+- **Kept in a preset:** views and challenge grouping, layout, extra windows (views, layout, title) and where the pomodoro shows, title, languages, checkmark / strikethrough,
   chat view count, pomodoro durations / cycles / auto / shown (not a running session), reaction switches
   and settings (reactions, sounds, smileys and their list, mentions, duration, sound threshold), access
   (widget, reactions), requests per viewer, which note is shown, background, scroll speed, inbox / history switches and inbox questions.

@@ -1,13 +1,13 @@
 window.FaelynLayoutEditor = (container, opts) => {
   "use strict";
 
-  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat", "notes"];
+  const VIEWS = ["tasks", "challenges", "requests", "thanks", "chat", "notes", "pomo"];
   const T = {
     en: {
       areas: "Areas", stacked: "Stacked", side: "Side by side", tray: "Automatic (drop here)", auto: "placed automatically",
       fixed: "always in this area", off: "off", hint: "Drag the lines between areas to resize. Drag a view into an area to keep it there.",
       tasks: "Tasks", challenges: "Challenges", requests: "Requests", thanks: "Thanks", chat: "Chat", notes: "Notes", empty: "empty",
-      window: "Window", main: "Main", newWin: "new window name", add: "Add", views: "Views", title: "Title", pomo: "Pomodoro",
+      window: "Window", main: "Main", newWin: "new window name", add: "Add", views: "Views", title: "Title", pomo: "Pomodoro", bar: "Pomodoro bar",
       on: "on", offWord: "off", sure: "Sure?", badName: "Letters, digits, - or _ (20 max)",
       obs: "Add it in OBS as a browser source: overlay.html?window={n}",
     },
@@ -16,7 +16,7 @@ window.FaelynLayoutEditor = (container, opts) => {
       fixed: "toujours dans cette zone", off: "désactivée", hint: "Glisse les lignes entre les zones pour les redimensionner. Glisse une vue dans une zone pour l'y garder.",
       tasks: "Tâches", challenges: "Défis", requests: "Demandes", thanks: "Merci", chat: "Chat", notes: "Notes", empty: "vide",
       window: "Fenêtre", main: "Principale", newWin: "nom de la nouvelle fenêtre", add: "Ajouter", views: "Vues", title: "Titre",
-      pomo: "Pomodoro", on: "oui", offWord: "non", sure: "Sûr ?", badName: "Lettres, chiffres, - ou _ (20 max)",
+      pomo: "Pomodoro", bar: "Barre pomodoro", on: "oui", offWord: "non", sure: "Sûr ?", badName: "Lettres, chiffres, - ou _ (20 max)",
       obs: "Ajoute-la dans OBS en source navigateur : overlay.html?window={n}",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
@@ -139,12 +139,14 @@ window.FaelynLayoutEditor = (container, opts) => {
     }
     root.append(row);
     const row2 = el("div", "le-row");
-    for (const k of ["title", "pomo"]) {
-      const on = !!c.win[k];
-      const b = el("button", "", `${T[k]}: ${on ? T.on : T.offWord}`);
-      b.onclick = () => opts.send(`windows-${k} ${sel} ${on ? "off" : "on"}`);
-      row2.append(b);
-    }
+    const titleOn = !!c.win.title;
+    const tb = el("button", "", `${T.title}: ${titleOn ? T.on : T.offWord}`);
+    tb.onclick = () => opts.send(`windows-title ${sel} ${titleOn ? "off" : "on"}`);
+    // The bar shows in one window only: switching it on here takes it from the others.
+    const barOn = state.pomoWin === sel;
+    const bb = el("button", "", `${T.bar}: ${barOn ? T.on : T.offWord}`);
+    bb.onclick = () => opts.send(`windows-pomo ${sel} ${barOn ? "off" : "on"}`);
+    row2.append(tb, bb);
     const del = el("button", "", "🗑");
     del.onclick = () => {
       if (!del.classList.contains("le-confirm")) {

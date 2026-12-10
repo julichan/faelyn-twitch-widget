@@ -14,6 +14,8 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // Extra windows: more OBS browser sources showing overlay.html?window=<name>, each with its own views and
   // layout (same settings as layout above) and, if wanted, the title and the pomodoro. The main source (no
   // ?window) must stay in OBS: it does the work, the windows only display. Streamer/admins: !f-windows-…
+  // views: tasks, challenges, requests, thanks, chat, notes, pomodoro (the animated ring, one window only).
+  // pomodoro: true = the pomodoro line shows in this window instead of the main card (one window only).
   // Example: windows: { right: { views: ["chat", "notes"], areas: 2, direction: "rows", title: false, pomodoro: false } },
   windows: {},
 
@@ -69,5 +71,8 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
     // Challenge view: challenge names and points.
     challenge: "#f1f1f4",
     points: "#ffd166",
+    // Pomodoro graphic (the "pomodoro" view): the ring's color while focusing / on a break.
+    pomoFocus: "#ff6b5b",
+    pomoBreak: "#3ccf7a",
   },
 });

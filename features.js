@@ -44,11 +44,12 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // thanks: subscribers who chatted during this live stream, with how many streams they attended.
   // chat: the latest chat messages (see chatView below).
   // notes: a Markdown note written by the streamer/admins (see notes below).
+  // pomodoro: the pomodoro as an animated ring (instead of the line at the bottom); one window only.
   // With several on, they alternate (or share the areas set in appearance.js → layout).
   // All off (default): only the title line (custom title and/or pomodoro) is shown, and viewer
   // commands of a hidden view are ignored.
   // groupChallengesBy: "challenge" (each challenge, users ranked by points) | "user" (each user, their challenges).
-  views: { tasks: false, challenges: false, requests: false, thanks: false, chat: false, notes: false, groupChallengesBy: "challenge" },
+  views: { tasks: false, challenges: false, requests: false, thanks: false, chat: false, notes: false, pomodoro: false, groupChallengesBy: "challenge" },
 
   // Thanks view: subscribers (chat badge) who chat during the live, with how many streams they attended.
   // followers: also count followers who chat (asked to Twitch once per person per stream; needs the bot

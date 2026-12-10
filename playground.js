@@ -17,18 +17,29 @@
   const QUICK = {
     en: [
       ["Views", [
-        ["Tasks view", "streamer", "!tasks-config on", "!tasks-config off"],
-        ["Challenges view", "streamer", "!challenges-config on", "!challenges-config off"],
-        ["Requests view", "streamer", "!requests-config on", "!requests-config off"],
-        ["Thanks view", "streamer", "!thanks-config on", "!thanks-config off"],
-        ["Chat view", "streamer", "!chat-config on", "!chat-config off"],
-        ["Chat: last 3 / last 8", "streamer", "!chat-config 3", "!chat-config 8", "3", "8"],
-        ["Areas: 2 / 1", "streamer", "!layout-areas 2", "!layout-areas 1", "2", "1"],
-        ["Areas stacked / side by side", "streamer", "!layout-rows", "!layout-columns", "Stacked", "Side"],
-        ["Chat always in area 2", "streamer", "!layout-place chat 2", "!layout-place chat auto", "Area 2", "Auto"],
-        ["Group challenges by user", "streamer", "!challenges-config group users", "!challenges-config group challenges", "By user", "By challenge"],
+        ["Tasks", "streamer", "!tasks-config on", "!tasks-config off"],
+        ["Challenges", "streamer", "!challenges-config on", "!challenges-config off"],
+        ["Requests", "streamer", "!requests-config on", "!requests-config off"],
+        ["Thanks", "streamer", "!thanks-config on", "!thanks-config off"],
+        ["Chat", "streamer", "!chat-config on", "!chat-config off"],
+        ["Notes", "streamer", "!notes-config on", "!notes-config off"],
+        ["Pomodoro (line)", "streamer", "!pomo-config on", "!pomo-config off"],
+        ["Pomodoro ring", "streamer", "!pomo-config graphic on", "!pomo-config graphic off"],
+      ]],
+      ["Layout", [
+        ["Areas", "streamer", "!layout-areas 2", "!layout-areas 1", "2", "1"],
+        ["Areas direction", "streamer", "!layout-rows", "!layout-columns", "Stacked", "Side"],
+        ["Chat in area 2", "streamer", "!layout-place chat 2", "!layout-place chat auto", "Area 2", "Auto"],
+        ["Pomodoro ring in area 2", "streamer", "!layout-place pomodoro 2", "!layout-place pomodoro auto", "Area 2", "Auto"],
+        ["Area sizes", "streamer", "!layout-sizes 60 40", "!layout-sizes 50 50", "60 / 40", "50 / 50"],
+        ["Show the layout", "streamer", "!layout"],
+        ["Layout from config", "streamer", "!layout-reset"],
+      ]],
+      ["Settings", [
         ["Title", "streamer", "!settings-title Study with me", "!settings-title off", "Set", "Default"],
         ["Title from config", "streamer", "!settings-title reset"],
+        ["Chat: last messages", "streamer", "!chat-config 3", "!chat-config 8", "3", "8"],
+        ["Group challenges", "streamer", "!challenges-config group users", "!challenges-config group challenges", "By user", "By challenge"],
       ]],
       ["Extra windows (shown under the main one, like more OBS sources)", [
         ["Window “right”: chat + notes", "streamer", "!windows-views right chat notes", "!windows-remove right", "Create", "Remove"],
@@ -36,7 +47,8 @@
         ["Right window: 2 areas / 1", "streamer", "!layout-areas 2 right", "!layout-areas 1 right", "2", "1"],
         ["Right window: stacked / side by side", "streamer", "!layout-rows right", "!layout-columns right", "Stacked", "Side"],
         ["Right window title", "streamer", "!windows-title right on", "!windows-title right off"],
-        ["Right window pomodoro", "streamer", "!windows-pomo right on", "!windows-pomo right off"],
+        ["Pomodoro ring in the right window", "streamer", "!windows-views right +pomodoro", "!windows-views right -pomodoro", "Move there", "Remove"],
+        ["Pomodoro line in the right window", "streamer", "!windows-pomo right on", "!windows-pomo right off", "There", "Main"],
         ["List windows", "streamer", "!windows"],
       ]],
       ["Tasks", [
@@ -66,7 +78,6 @@
         ["Clear all requests", "streamer", "!requests-clear"],
       ]],
       ["Notes", [
-        ["Notes view", "streamer", "!notes-config on", "!notes-config off"],
         ["New note “rules”", "streamer", "!notes-new rules"],
         ["Add a title + 2 lines", "streamer", "!notes-add # Chat rules\\n- Be **kind** 💜\\n- No *spoilers*"],
         ["Add a checkbox", "streamer", "!notes-add - [ ] Drink water"],
@@ -78,7 +89,6 @@
         ["List notes", "streamer", "!notes"],
       ]],
       ["Pomodoro", [
-        ["Pomodoro shown", "streamer", "!pomo-config on", "!pomo-config off"],
         ["Session 12 s / 6 s × 3", "streamer", "!pomo-start 0.2 0.1 3", "!pomo-stop", "Start", "Stop"],
         ["Timer", "streamer", "!pomo-pause", "!pomo-resume", "Pause", "Resume"],
         ["Auto mode", "streamer", "!pomo-config auto on", "!pomo-config auto off"],
@@ -103,18 +113,29 @@
     ],
     fr: [
       ["Vues", [
-        ["Vue tâches", "streamer", "!taches-config oui", "!taches-config non"],
-        ["Vue défis", "streamer", "!defis-config oui", "!defis-config non"],
-        ["Vue demandes", "streamer", "!demandes-config oui", "!demandes-config non"],
-        ["Vue merci", "streamer", "!merci-config oui", "!merci-config non"],
-        ["Vue chat", "streamer", "!chat-config oui", "!chat-config non"],
-        ["Chat : 3 / 8 derniers", "streamer", "!chat-config 3", "!chat-config 8", "3", "8"],
-        ["Zones : 2 / 1", "streamer", "!dispo-zones 2", "!dispo-zones 1", "2", "1"],
-        ["Zones empilées / côte à côte", "streamer", "!dispo-lignes", "!dispo-colonnes", "Empilées", "Côte"],
-        ["Chat toujours en zone 2", "streamer", "!dispo-placer chat 2", "!dispo-placer chat auto", "Zone 2", "Auto"],
-        ["Grouper les défis", "streamer", "!defis-config groupe utilisateurs", "!defis-config groupe defis", "Par utilisateur", "Par défi"],
+        ["Tâches", "streamer", "!taches-config oui", "!taches-config non"],
+        ["Défis", "streamer", "!defis-config oui", "!defis-config non"],
+        ["Demandes", "streamer", "!demandes-config oui", "!demandes-config non"],
+        ["Merci", "streamer", "!merci-config oui", "!merci-config non"],
+        ["Chat", "streamer", "!chat-config oui", "!chat-config non"],
+        ["Notes", "streamer", "!notes-config oui", "!notes-config non"],
+        ["Pomodoro (ligne)", "streamer", "!pomo-config oui", "!pomo-config non"],
+        ["Pomodoro anneau", "streamer", "!pomo-config graphique oui", "!pomo-config graphique non"],
+      ]],
+      ["Disposition", [
+        ["Zones", "streamer", "!dispo-zones 2", "!dispo-zones 1", "2", "1"],
+        ["Sens des zones", "streamer", "!dispo-lignes", "!dispo-colonnes", "Empilées", "Côte"],
+        ["Chat en zone 2", "streamer", "!dispo-placer chat 2", "!dispo-placer chat auto", "Zone 2", "Auto"],
+        ["Anneau pomodoro en zone 2", "streamer", "!dispo-placer pomodoro 2", "!dispo-placer pomodoro auto", "Zone 2", "Auto"],
+        ["Tailles des zones", "streamer", "!dispo-tailles 60 40", "!dispo-tailles 50 50", "60 / 40", "50 / 50"],
+        ["Voir la disposition", "streamer", "!dispo"],
+        ["Disposition de config", "streamer", "!dispo-reset"],
+      ]],
+      ["Réglages", [
         ["Titre", "streamer", "!reglages-titre Révisions du soir", "!reglages-titre non", "Mettre", "Par défaut"],
         ["Titre de config", "streamer", "!reglages-titre défaut"],
+        ["Chat : derniers messages", "streamer", "!chat-config 3", "!chat-config 8", "3", "8"],
+        ["Grouper les défis", "streamer", "!defis-config groupe utilisateurs", "!defis-config groupe defis", "Par utilisateur", "Par défi"],
       ]],
       ["Fenêtres en plus (affichées sous la principale, comme d'autres sources OBS)", [
         ["Fenêtre « droite » : chat + notes", "streamer", "!fenetres-vues droite chat notes", "!fenetres-suppr droite", "Créer", "Supprimer"],
@@ -122,7 +143,8 @@
         ["Fenêtre droite : 2 zones / 1", "streamer", "!dispo-zones 2 droite", "!dispo-zones 1 droite", "2", "1"],
         ["Fenêtre droite : empilées / côte à côte", "streamer", "!dispo-lignes droite", "!dispo-colonnes droite", "Empilées", "Côte"],
         ["Titre de la fenêtre droite", "streamer", "!fenetres-titre droite oui", "!fenetres-titre droite non"],
-        ["Pomodoro de la fenêtre droite", "streamer", "!fenetres-pomo droite oui", "!fenetres-pomo droite non"],
+        ["Anneau pomodoro dans la fenêtre droite", "streamer", "!fenetres-vues droite +pomodoro", "!fenetres-vues droite -pomodoro", "Y mettre", "Retirer"],
+        ["Ligne pomodoro dans la fenêtre droite", "streamer", "!fenetres-pomo droite oui", "!fenetres-pomo droite non", "Là-bas", "Principale"],
         ["Lister les fenêtres", "streamer", "!fenetres"],
       ]],
       ["Tâches", [
@@ -152,7 +174,6 @@
         ["Retirer toutes les demandes", "streamer", "!demandes-vider"],
       ]],
       ["Notes", [
-        ["Vue notes", "streamer", "!notes-config oui", "!notes-config non"],
         ["Nouvelle note « règles »", "streamer", "!notes-nouvelle règles"],
         ["Ajouter un titre + 2 lignes", "streamer", "!notes-ajout # Règles du chat\\n- Sois **gentil** 💜\\n- Pas de *spoilers*"],
         ["Ajouter une case à cocher", "streamer", "!notes-ajout - [ ] Boire de l'eau"],
@@ -164,7 +185,6 @@
         ["Lister les notes", "streamer", "!notes"],
       ]],
       ["Pomodoro", [
-        ["Pomodoro affiché", "streamer", "!pomo-config oui", "!pomo-config non"],
         ["Session 12 s / 6 s × 3", "streamer", "!pomo-demarrer 0.2 0.1 3", "!pomo-arret", "Démarrer", "Arrêter"],
         ["Minuteur", "streamer", "!pomo-pause", "!pomo-reprendre", "Pause", "Reprendre"],
         ["Mode auto", "streamer", "!pomo-config auto oui", "!pomo-config auto non"],
@@ -174,7 +194,7 @@
         ["Réactions (titre + sons)", "mod", "!reactions-config oui", "!reactions-config non"],
         ["Sons des réactions seulement", "mod", "!reactions-config sons oui", "!reactions-config sons non"],
         ["Smileys du chat", "mod", "!reactions-config smileys seuls", "!reactions-config smileys non", "Smileys seuls", "Non"],
-        ["Smileys dans tout message", "mod", "!reactions-config smileys tous"],
+        ["Smileys dans tout message", "mod", "!reactions-config smileys partout"],
         ["Mentions du streamer", "mod", "!reactions-config mentions oui", "!reactions-config mentions non"],
         ["Mentionner le streamer", "sub", "@Kalli_gAtor coucou !"], ["Poser une question", "vip", "tu fais des pauses toutes les heures ?"], ["Mentionner × 3 personnes", ["viewer", "sub", "vip"], "coucou @Kalli_gAtor 👋"],
         ["Envoyer 😂😂", "sub", "😂😂"], ["Envoyer « bien joué 👏 »", "vip", "bien joué 👏"],
@@ -279,7 +299,8 @@
     box.replaceChildren();
     const cmdText = (who, cmd) => `${[].concat(who).map((w) => USERS[w].name).join(" + ")}: ${cmd.replace(/^!/, prefix)}`;
     for (const [title, items] of groups) {
-      box.append(Object.assign(document.createElement("h3"), { textContent: title }));
+      const target = box;
+      target.append(Object.assign(document.createElement("h3"), { textContent: title }));
       for (const [label, who, cmd, offCmd, onLabel, offLabel] of items) {
         if (!offCmd) {
           const b = document.createElement("button");
@@ -288,7 +309,7 @@
           small.textContent = cmdText(who, cmd);
           b.append(small);
           b.onclick = () => [].concat(who).forEach((w, i) => setTimeout(() => sendAs(w, cmd), i * 150));
-          box.append(b);
+          target.append(b);
           continue;
         }
         const card = document.createElement("div");
@@ -307,7 +328,7 @@
         const small = document.createElement("small");
         small.textContent = USERS[who].name;
         card.append(name, small, on, off);
-        box.append(card);
+        target.append(card);
       }
     }
   }
