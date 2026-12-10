@@ -1,9 +1,14 @@
 # Faelyn Twitch Widget
 
 Chat-driven overlay for a Twitch stream: a title line, a list area with views switched on from chat,
-and a pomodoro timer line at the bottom. The views: a **co-work task list** (viewers add and tick their
-own tasks) and **challenges** (points per person, ranked). A bot replies in chat. The streamer's
-tasks are treated exactly like everyone else's.
+and a pomodoro timer. The views: a **co-work task list** (viewers add and tick their own tasks),
+**challenges** (points per person, ranked), viewer **requests**, a **thanks** list, the **chat**, Markdown
+**notes** and an animated **pomodoro**. Extra **windows** put views in more OBS sources, and an OBS
+**control panel** dock drives it all. A bot replies in chat. The streamer's tasks are treated exactly like
+everyone else's.
+
+**Download:** the latest version is on the [Releases page](https://github.com/julichan/faelyn-twitch-widget/releases)
+(see [Releases and updates](#releases-and-updates)); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
 Built on Twitch's current chat API: EventSub WebSocket (`channel.chat.message`) to read chat, Helix
 `POST /chat/messages` to reply, and OAuth Device Code flow to log in. No IRC, no server, no
@@ -11,7 +16,7 @@ third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
 (challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `connection.js` / `features.js` / `appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
+`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` (short video), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `notesui.js` (notes editor), `chatview.js` (chat view).
 
 [Watch the demo video](demo.mp4): commands typed in chat and the overlay reacting.
 
@@ -672,6 +677,30 @@ user. Kept in memory only (not saved).
 
 Messages deleted by moderators (or from users timed out / banned, or a cleared chat) disappear from the
 inbox and the history too. Settings: `inbox` in `features.js`.
+
+## Releases and updates
+
+Each version is published on the [Releases page](https://github.com/julichan/faelyn-twitch-widget/releases)
+as `faelyn-twitch-widget-X.Y.Z.zip`, with its notes (the same as in [CHANGELOG.md](CHANGELOG.md)). The
+version you run shows on the playground's title, in the control panel's top line (hover it) and in the
+overlay's browser console.
+
+**Updating:** your settings are in `connection.js`, `features.js` and `appearance.js`, and your data (tasks,
+challenges, notes, presets, login…) is saved in OBS, not in the files.
+1. Keep a copy of your three settings files.
+2. Unzip the new version over the old folder (same place, so OBS keeps finding `overlay.html` and
+   `control.html`).
+3. Put your `connection.js` back. For `features.js` and `appearance.js`, put yours back too, unless the
+   changelog says they gained settings you want: then copy your values into the new files.
+4. In OBS, **Refresh cache of current page** on the overlay sources and the control panel dock.
+
+**Versions** follow [semantic versioning](https://semver.org): a patch (1.0.**1**) fixes things, a minor
+version (1.**1**.0) adds features, a major version (**2**.0.0) may need changes in your settings files.
+
+**Publishing a release** (maintainers): set the number in `version.js`, add a `## X.Y.Z — date` section at
+the top of `CHANGELOG.md`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. A GitHub Actions
+workflow (`.github/workflows/release.yml`) checks both, builds the zip and publishes the release with that
+changelog section as its notes.
 
 ## Setup
 

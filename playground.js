@@ -209,6 +209,7 @@
     : null;
   showTab(opts.tab || "layout");
   if (guide) guide.refresh();
+  if (window.FAELYN_WIDGET_VERSION) $("version").textContent = "v" + window.FAELYN_WIDGET_VERSION;
   loadFrame();
   log("sys", null, `Type in the bar at the bottom: a chat message, or ${prefix} for a command (hints show above it). Views start off: try ${prefix}tasks-config on first.`);
 })();

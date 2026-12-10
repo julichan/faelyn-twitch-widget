@@ -78,6 +78,7 @@
   const $ = (id) => document.getElementById(id);
   const t = (k, vars) => (TEXT[k] || k).replace(/\{(\w+)\}/g, (_, x) => (vars && x in vars ? vars[x] : ""));
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+  if (window.FAELYN_WIDGET_VERSION) $("conn").title = "Faelyn Twitch Widget v" + window.FAELYN_WIDGET_VERSION;
   document.documentElement.lang = lang;
 
   let state = null;

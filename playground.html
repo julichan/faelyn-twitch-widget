@@ -10,6 +10,7 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", "Noto Sans", system-ui, sans-serif; }
   header { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
   header h1 { font-size: 17px; margin: 0; margin-right: auto; }
+  header h1 small { color: var(--muted); font-size: 12px; font-weight: normal; }
   header label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
   body { padding-bottom: 130px; }
   main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
@@ -92,7 +93,7 @@
 </head>
 <body>
   <header>
-    <h1>Faelyn Twitch Widget — Playground</h1>
+    <h1>Faelyn Twitch Widget — Playground <small id="version"></small></h1>
     <label>Language <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="en,fr" selected>English + Français</option></select></label>
     <label>Background opacity <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.78"></label>
     <label>Behind <select id="scene"><option value="stripes">test stripes</option><option value="none">nothing</option></select></label>
@@ -137,6 +138,7 @@
   </main>
   <!-- Command bar, over the page: guidance opens above it while typing. -->
   <div id="cmdbar"><div id="cmdguide"></div></div>
+  <script src="version.js"></script>
   <script src="connection.js"></script>
   <script src="features.js"></script>
   <script src="appearance.js"></script>

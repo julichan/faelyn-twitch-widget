@@ -2459,6 +2459,7 @@
   }
 
   async function start() {
+    if (window.FAELYN_WIDGET_VERSION) console.info(`Faelyn Twitch Widget v${window.FAELYN_WIDGET_VERSION}${WINDOW ? ` (window ${WINDOW})` : ""}`);
     if (DEMO) {
       cfg.colors = { ...(cfg.colors || {}) };
       if (params.has("bg")) cfg.colors.background = "#" + params.get("bg");
