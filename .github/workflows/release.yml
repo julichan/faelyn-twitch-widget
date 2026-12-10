@@ -13,10 +13,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      # The whole history (not just the tag's commit): reliable right after a push, and git archive needs the tag.
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
+      # Not actions/checkout: this repository uses SHA-256 object names, which it can't fetch
+      # ("mismatched algorithms"). A plain clone detects the format by itself.
+      - name: Get the code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git clone --branch "$GITHUB_REF_NAME" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
 
       - name: Check version.js and CHANGELOG.md
         run: |
@@ -35,4 +37,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "faelyn-twitch-widget-$v.zip" --title "Faelyn Twitch Widget $v" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" "faelyn-twitch-widget-$v.zip" --repo "$GITHUB_REPOSITORY" --title "Faelyn Twitch Widget $v" --notes-file notes.md
