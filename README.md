@@ -440,7 +440,14 @@ emotes as images.
   `chatView.ignoreUsers` (Nightbot, StreamElements, Streamlabs, Moobot, Fossabot by default).
 - **Moderation is mirrored:** a message deleted by a moderator, a user timed out or banned, or a
   cleared chat disappears from the overlay too.
-- Messages are kept in memory only (not saved): after a restart the view starts empty.
+- Messages are kept in memory only (not saved): after a restart the view starts empty. While the chat view
+  is off everywhere (main card and shown windows), no lines are kept: it starts empty when switched on.
+
+**What the widget listens to:** only what the features switched on need. From Twitch, chat messages always
+(the commands); the moderation events (deleted messages, timeouts and bans, cleared chat) only while the chat
+view, the inbox or the chat history is on — switching the last of them off, or switching off or removing the
+window that shows the chat, deletes those registrations on Twitch. From OBS, the panel messages always (with the
+OBS connection on); scene changes only while a preset is assigned to an OBS scene.
 
 ## Notes
 

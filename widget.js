@@ -26,6 +26,12 @@
   const store = () => (EMBED ? memStore : PLAYGROUND ? sessionStorage : localStorage);
   // Canvas mode: window name → its frame inside this (main) overlay.
   const canvasFrames = {};
+  // Twitch EventSub registrations that follow features (see syncSubs): type → subscription id.
+  const MOD_TYPES = ["channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear"];
+  const subs = new Map();
+  const subFailed = new Set();
+  let subSession = "";
+  let subBusy = Promise.resolve();
   // An extra window that finds nothing saved can't see the main overlay's storage (other address).
   let noData = false;
   try { noData = FOLLOWER && !EMBED && !store().getItem(STATE_KEY); } catch (e) { noData = FOLLOWER && !EMBED; }
@@ -164,6 +170,7 @@
   const sentIds = new Set();
 
   function chatInput(msg, text) {
+    if (!chatLinesOn()) return;
     if (msg.panel || !text || text.startsWith("!") || sentIds.has(msg.id) || CHAT_IGNORE.has(msg.login)) return;
     if (auth.userId && msg.userId === auth.userId && auth.userId !== auth.broadcasterId) return;
     chatView.add({ ...msg, text });
@@ -1564,10 +1571,16 @@
       socket = ws;
       keepaliveMs = ((m.payload.session.keepalive_timeout_seconds || 30) + 10) * 1000;
       armWatchdog(ws);
+      // A handover keeps the registrations (Twitch moves them to the new session).
       if (isHandover) {
+        subSession = m.payload.session.id;
         if (old && old !== ws) old.close();
         return;
       }
+      // A new session starts with no registrations.
+      subs.clear();
+      subFailed.clear();
+      subSession = m.payload.session.id;
       try {
         await helix("POST", "eventsub/subscriptions", {
           type: "channel.chat.message",
@@ -1575,13 +1588,7 @@
           condition: { broadcaster_user_id: auth.broadcasterId, user_id: auth.userId },
           transport: { method: "websocket", session_id: m.payload.session.id },
         });
-        for (const type of ["channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear"]) {
-          helix("POST", "eventsub/subscriptions", {
-            type, version: "1",
-            condition: { broadcaster_user_id: auth.broadcasterId, user_id: auth.userId },
-            transport: { method: "websocket", session_id: m.payload.session.id },
-          }).catch((err) => console.warn("faelyn-widget: cannot follow chat moderation", type, err));
-        }
+        syncSubs();
         retry = 1000;
         setStatus("");
       } catch (e) {
@@ -1905,9 +1912,54 @@
 
   function changed() {
     save();
+    syncEvents();
     publishLive();
     render();
     schedulePanelState();
+  }
+
+  // Registrations follow the features: a feature switched off or removed unregisters its events.
+  function syncEvents() {
+    if (FOLLOWER) return;
+    // Chat view off everywhere: no chat lines kept (they come back from new messages when it is on again).
+    if (!chatLinesOn()) chatView.clear();
+    if (DEMO) return;
+    if (bridge && bridge.syncEvents) bridge.syncEvents();
+    syncSubs();
+  }
+  function chatLinesOn() { return viewOn("chat"); }
+
+  // Chat moderation events (deleted messages, timeouts, cleared chat) only serve the chat view, the inbox and the
+  // chat history: registered while one of them is on, deleted from Twitch once all are off. channel.chat.message
+  // (commands) stays registered for the whole session.
+  function syncSubs() {
+    if (!subSession || !auth.accessToken) return;
+    const session = subSession;
+    subBusy = subBusy.then(async () => {
+      if (session !== subSession) return;
+      const want = chatLinesOn() || inboxOn() || historyOn() ? MOD_TYPES : [];
+      for (const type of want) {
+        if (subs.has(type) || subFailed.has(type)) continue;
+        try {
+          const r = await helix("POST", "eventsub/subscriptions", {
+            type, version: "1",
+            condition: { broadcaster_user_id: auth.broadcasterId, user_id: auth.userId },
+            transport: { method: "websocket", session_id: session },
+          });
+          subs.set(type, (r && r.data && r.data[0] && r.data[0].id) || "");
+        } catch (err) {
+          subFailed.add(type);
+          console.warn("faelyn-widget: cannot follow chat moderation", type, err);
+        }
+      }
+      for (const [type, id] of [...subs]) {
+        if (want.includes(type)) continue;
+        subs.delete(type);
+        if (!id) continue;
+        try { await helix("DELETE", "eventsub/subscriptions?id=" + encodeURIComponent(id)); }
+        catch (err) { console.warn("faelyn-widget: cannot stop following", type, err); }
+      }
+    }).catch((e) => console.warn("faelyn-widget: EventSub", e));
   }
 
   let bridge = null;
@@ -2130,6 +2182,8 @@
     if (!o.enabled || DEMO || FOLLOWER || !window.FaelynObsBridge) return;
     bridge = window.FaelynObsBridge({
       url: o.url, password: o.password,
+      // Scene changes (Scenes group, 4) only matter while a preset is tied to a scene.
+      events: () => (Object.keys(state.scenePresets || {}).length ? 4 : 0),
       onReady: () => schedulePanelState(),
       onStatus: (st) => { if (st === "badPassword") setStatus("obsBadPassword", {}, 20000); },
       onEvent: (type, d) => { if (type === "CurrentProgramSceneChanged" && d.sceneName) sceneChanged(d.sceneName); },

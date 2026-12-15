@@ -18,6 +18,12 @@ features, a patch fixes things; a major version may need you to change your sett
   the main card and plays no sounds or chat announcements (the timer keeps running), and the window stops all
   drawing and scrolling while hidden; in canvas mode its frame is unloaded.
 
+**Events**
+- Twitch and OBS events are registered only while a feature uses them, and unregistered when it is switched
+  off or removed: the Twitch chat-moderation events while the chat view, inbox or chat history is on (a window
+  switched off or removed counts as off), OBS scene changes while a preset is assigned to a scene.
+- The chat view keeps no chat lines while it is off everywhere.
+
 **Playground**
 - In canvas mode the overlay becomes a 16:9 canvas with the windows inside.
 

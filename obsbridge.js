@@ -65,6 +65,10 @@ window.FaelynObsBridge = (opts) => {
   let reqId = 0;
   const waiting = new Map();
   const status = (s) => opts.onStatus && opts.onStatus(s);
+  // Event groups registered with OBS: General (1, custom events between the overlay and the panel) always,
+  // plus what opts.events() asks for (e.g. Scenes, 4, only while a preset is tied to a scene).
+  const wantedEvents = () => 1 | (opts.events ? opts.events() : 0);
+  let events = 0;
 
   function connect() {
     status("connecting");
@@ -73,8 +77,8 @@ window.FaelynObsBridge = (opts) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.op === 0) {
-        // General (1, custom events between the overlay and the panel) + Scenes (4, program scene changes).
-        const d = { rpcVersion: 1, eventSubscriptions: 1 | 4 };
+        events = wantedEvents();
+        const d = { rpcVersion: 1, eventSubscriptions: events };
         if (m.d.authentication) d.authentication = await authString(opts.password || "", m.d.authentication.salt, m.d.authentication.challenge);
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) {
@@ -178,10 +182,18 @@ window.FaelynObsBridge = (opts) => {
     return out;
   }
 
+  // Registers again with OBS (Reidentify) when the wanted event groups changed; nothing to do otherwise.
+  function syncEvents() {
+    const want = wantedEvents();
+    if (!ready || want === events) return;
+    events = want;
+    ws.send(JSON.stringify({ op: 3, d: { eventSubscriptions: want } }));
+  }
+
   function setSourceSize(name, width, height) {
     return request("SetInputSettings", { inputName: name, inputSettings: { width, height }, overlay: true });
   }
 
   connect();
-  return { send, request, findOverlaySource, overlaySources, setSourceSize, isReady: () => ready, _sha256: sha256, _authString: authString };
+  return { send, request, findOverlaySource, overlaySources, setSourceSize, syncEvents, isReady: () => ready, _sha256: sha256, _authString: authString };
 };
