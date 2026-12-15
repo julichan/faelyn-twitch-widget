@@ -14,6 +14,9 @@ features, a patch fixes things; a major version may need you to change your sett
 - Boxes are placed with `!f-windows-place <name|main> x y [width height]` (in % of the canvas) or by dragging
   them on the canvas miniature in the control panel's 🪟 Windows tab. Places are kept in presets; starting
   places: `place` on a window and `mainPlace` in `config.appearance.js`.
+- A window switched off now switches off what it holds: its pomodoro (graphic or bar) no longer comes back to
+  the main card and plays no sounds or chat announcements (the timer keeps running), and the window stops all
+  drawing and scrolling while hidden; in canvas mode its frame is unloaded.
 
 **Playground**
 - In canvas mode the overlay becomes a 16:9 canvas with the windows inside.

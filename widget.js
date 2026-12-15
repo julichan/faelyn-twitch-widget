@@ -1222,7 +1222,7 @@
   let soundBusy = false;
 
   function pomoSound(event) {
-    if (!state.pomo.enabled) return;
+    if (!pomoLive()) return;
     const src = String(sounds[event] || (event === "sessionEnd" ? sounds.focusEnd : "") || "").trim();
     if (!src || typeof Audio === "undefined") return;
     soundQueue.push(src);
@@ -1270,7 +1270,7 @@
 
   function pomoAnnounce(key) {
     const p = state.pomo;
-    if (pc.announce === false || !p.enabled) return;
+    if (pc.announce === false || !pomoLive()) return;
     queueReply(null, fill(P(p.lang).messages[key] || key, { focus: p.focus, brk: p.brk, cycle: p.cycle, cycles: p.cycles }));
   }
 
@@ -1766,7 +1766,8 @@
     const on = canvasOn();
     document.body.classList.toggle("canvas", on);
     boxVars(document.getElementById("panel"), mainRect());
-    const want = on ? Object.keys(state.windows || {}) : [];
+    // A window switched off has no frame at all (it does no work); it comes back at its place when switched on.
+    const want = on ? Object.keys(state.windows || {}).filter((n) => winOn(state.windows[n])) : [];
     for (const n of Object.keys(canvasFrames)) {
       if (want.includes(n)) continue;
       canvasFrames[n].remove();
@@ -1788,7 +1789,6 @@
         canvasFrames[n] = f;
       }
       boxVars(f, winRect(n));
-      f.hidden = !winOn(state.windows[n]);
     }
   }
 
@@ -1866,7 +1866,7 @@
     const win = myWin();
     h.hidden = !(win && win.title);
     const pe = document.getElementById("pomo");
-    const ptext = state.pomo.enabled && win && win.pomo && !viewOn("pomo") ? pomoText(displayLang()) : "";
+    const ptext = state.pomo.enabled && win && win.pomo && !pomoGraphicSet() ? pomoText(displayLang()) : "";
     if (pe.textContent !== ptext) pe.textContent = ptext;
     pe.hidden = !ptext;
     pe.dataset.phase = ptext ? state.pomo.phase : "";
@@ -2146,19 +2146,25 @@
 
   // A window as drawn: { views: { tasks: true… }, layout, title, pomo }. "" = the main window (always has
   // the title and pomodoro); an extra one not set up (yet) = null.
-  // A disabled window (enabled: false) shows nothing; what it held (the pomodoro) comes back to the main one.
+  // A disabled window (enabled: false) shows nothing, and what it holds is off too: its pomodoro (graphic or
+  // bar) doesn't move elsewhere and goes silent, viewers' commands for views only it holds are ignored.
   function winView(name) {
-    const wins = Object.values(state.windows || {});
-    if (!name) {
-      const pomoOff = !state.views.pomo && wins.some((w) => w.views.includes("pomo") && !winOn(w)) && !wins.some((w) => w.views.includes("pomo") && winOn(w));
-      return { views: pomoOff ? { ...state.views, pomo: true } : state.views, layout: state.layout, title: true,
-        pomo: !state.pomoWin || !winOn((state.windows || {})[state.pomoWin]) };
-    }
+    if (!name) return { views: state.views, layout: state.layout, title: true, pomo: !state.pomoWin };
     const w = (state.windows || {})[name];
     return w ? { views: Object.fromEntries(w.views.map((v) => [v, true])), layout: w.layout, title: w.title, titleText: w.titleText || "",
       pomo: state.pomoWin === name, enabled: winOn(w) } : null;
   }
   function winOn(w) { return !!w && w.enabled !== false; }
+  // Where the pomodoro lives: the window holding its graphic ("" = the main card), else the one with its bar.
+  function pomoHome() {
+    if (state.views.pomo) return "";
+    const g = Object.keys(state.windows || {}).find((n) => state.windows[n].views.includes("pomo"));
+    return g !== undefined ? g : state.pomoWin || "";
+  }
+  // The pomodoro is switched on and its window is shown: only then does it sound and announce.
+  const pomoLive = () => !!state.pomo.enabled && (pomoHome() === "" || winOn((state.windows || {})[pomoHome()]));
+  // Its graphic is somewhere (shown or not): then no bar shows anywhere.
+  const pomoGraphicSet = () => !!state.views.pomo || Object.values(state.windows || {}).some((w) => w.views.includes("pomo"));
   const myWin = () => winView(WINDOW);
   // The pomodoro view is in one window at a time ("" = the main one): putting it somewhere removes it
   // from the others, and shows the pomodoro.
@@ -2284,7 +2290,8 @@
     document.documentElement.dataset.strike = state.strike ? "on" : "off";
     const win = myWin();
     const L = win ? win.layout : state.layout;
-    const groups = areaGroups(win);
+    // Off: no views drawn, so nothing scrolls or rotates while it is hidden.
+    const groups = off ? [] : areaGroups(win);
     const viewsEl = document.getElementById("views");
     viewsEl.classList.toggle("columns", L.direction === "columns");
     let any = false;

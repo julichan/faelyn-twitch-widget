@@ -153,7 +153,7 @@ which command creates it.
 | `!f-windows-views right +tasks` / `-chat` | `!f-fenetres-vues droite +taches` / `-chat` | Adds / removes views, keeping the others |
 | `!f-windows-title right on` / `off` | `!f-fenetres-titre droite oui` / `non` | Shows the title in that window |
 | `!f-windows-background right off` / `on` | `!f-fenetres-fond droite non` / `oui` | The window's background: off = fully transparent card, only the text shows (the main card: `!f-settings-background 0`). Also the panel's **Background** switch, or `background: false` in `config.appearance.js` |
-| `!f-windows-enable right off` / `on` | `!f-fenetres-activer droite non` / `oui` | Switches the window off (it shows nothing, but keeps its settings and its OBS source) / back on. Also the panel's **Shown** switch, or `enabled: false` in `config.appearance.js` |
+| `!f-windows-enable right off` / `on` | `!f-fenetres-activer droite non` / `oui` | Switches the window off (it shows nothing, but keeps its settings and its OBS source) / back on. What it holds is off meanwhile: viewers' commands for views only it shows are ignored, and a pomodoro (graphic or bar) in it stays hidden, with no sounds or chat announcements (its timer keeps running). Also the panel's **Shown** switch, or `enabled: false` in `config.appearance.js` |
 | `!f-windows-title right Chat corner` / `reset` | `!f-fenetres-titre droite Coin chat` / `défaut` | Gives that window its own title (shown) / back to the main title (also in the panel: Windows → the window → Title) |
 | `!f-windows-pomo right on` / `off` | `!f-fenetres-pomo droite oui` / `non` | Moves the pomodoro line to that window / back to the main card (one window only) |
 | `!f-windows-remove right` | `!f-fenetres-suppr droite` | Deletes the window (and its OBS source with the OBS connection on; otherwise it shows the red bar) |
@@ -199,7 +199,8 @@ only moves, shows or hides boxes, so the scene can't break on stream.
 
 - Places are kept in presets, so each preset can have its own arrangement. Starting places: `place: [x, y, w, h]`
   on a window and `mainPlace` in `config.appearance.js`.
-- A window switched off (`!f-windows-enable right off`) disappears and keeps its place.
+- A window switched off (`!f-windows-enable right off`) disappears, does no work at all (its frame is unloaded)
+  and keeps its place.
 - The windows' own OBS sources from sources mode, if any, stay empty in canvas mode and can be deleted;
   `!f-windows-obs` does nothing then.
 - Everything else works as before: views, layout, title, background and pomodoro per window.
