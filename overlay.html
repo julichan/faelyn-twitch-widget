@@ -51,6 +51,16 @@
   /* A window with its background off (!f-windows-background <name> off): a fully transparent card. */
   body.bgOff #panel { background: transparent; box-shadow: none; }
   body.bgOff #panel::before, body.bgOff #panel::after { display: none; }
+  /* Canvas mode (!f-windows-mode canvas): this source covers the OBS canvas; the main card and each window are boxes in it. */
+  body.canvas { padding: 0; }
+  body.canvas #panel { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+  body.canvas #panel.compact { height: auto; max-height: var(--h); }
+  .winframe { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 0; background: transparent; color-scheme: normal; }
+  .winframe[hidden] { display: none; }
+  /* A window inside the main source: no backdrop of its own; hidden until the main overlay sends its state. */
+  body.embed { padding: 0; }
+  body.embed.scene { background: none; }
+  body.waiting { visibility: hidden; }
   #title, .empty { transition: opacity .25s; }
   .switching .empty, #title.fading { opacity: 0; }
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }

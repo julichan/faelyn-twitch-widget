@@ -37,6 +37,8 @@ window.FAELYN_COMMAND_EXAMPLES = {
       ["Pomodoro ring in the right window", "streamer", "!windows-views right +pomodoro", "!windows-views right -pomodoro", "Move there", "Remove"],
       ["Pomodoro line in the right window", "streamer", "!windows-pomo right on", "!windows-pomo right off", "There", "Main"],
       ["List windows", "streamer", "!windows"],
+      ["All windows in one OBS source (canvas) / separate sources", "streamer", "!windows-mode canvas", "!windows-mode sources", "Canvas", "Sources"],
+      ["Canvas: right window at the top right / main card at the left", "streamer", "!windows-place right 75 3 23 45", "!windows-place main 2 3 22 60", "Right", "Main"],
     ]],
     ["Tasks", [
       ["Add two tasks", "viewer", "!tasks-add Read chapter 3; Drink water"], ["Add a task", "sub", "!tasks-add Finish my essay"],
@@ -142,6 +144,8 @@ window.FAELYN_COMMAND_EXAMPLES = {
       ["Anneau pomodoro dans la fenêtre droite", "streamer", "!fenetres-vues droite +pomodoro", "!fenetres-vues droite -pomodoro", "Y mettre", "Retirer"],
       ["Ligne pomodoro dans la fenêtre droite", "streamer", "!fenetres-pomo droite oui", "!fenetres-pomo droite non", "Là-bas", "Principale"],
       ["Lister les fenêtres", "streamer", "!fenetres"],
+      ["Toutes les fenêtres dans une source OBS (canevas) / sources séparées", "streamer", "!fenetres-mode canevas", "!fenetres-mode sources", "Canevas", "Sources"],
+      ["Canevas : fenêtre droite en haut à droite / carte principale à gauche", "streamer", "!fenetres-placer droite 75 3 23 45", "!fenetres-placer principale 2 3 22 60", "Droite", "Principale"],
     ]],
     ["Tâches", [
       ["Ajouter deux tâches", "viewer", "!taches-ajout Lire le chapitre 3; Boire de l'eau"], ["Ajouter une tâche", "sub", "!taches-ajout Finir ma dissert"],

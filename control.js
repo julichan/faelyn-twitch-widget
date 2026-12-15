@@ -147,6 +147,10 @@
   const layoutEditor = window.FaelynLayoutEditor
     ? window.FaelynLayoutEditor(document.getElementById("layoutBox"), { lang, send: (c) => send(c), windowInfo: (win) => windowInfo(win) })
     : null;
+  // Windows mode, and in canvas mode the miniature of the OBS canvas; picking a box there picks that window below.
+  const canvasEditor = window.FaelynCanvasEditor
+    ? window.FaelynCanvasEditor(document.getElementById("canvasBox"), { lang, obs: !PLAYGROUND, send: (c) => send(c), onSelect: (n) => layoutEditor && layoutEditor.select(n) })
+    : null;
 
   // Widget languages: each one alone, and each order of two (the first is the default). Same as !f-lang.
   const LANG_NAMES = window.FAELYN_WIDGET_LANG || { en: { name: "English" }, fr: { name: "Français" } };
@@ -246,6 +250,7 @@
   function render() {
     $("layoutWait").hidden = !!(state && state.layout);
     $("layoutBox").hidden = !(state && state.layout);
+    $("canvasBox").hidden = !(state && state.layout);
     if (!state) return;
     const s = state;
     const langs = (s.langs || []).join(" ");
@@ -273,6 +278,7 @@
       $("inboxCount").textContent = n ? `${n} ●` : "";
       $("inboxBadge").textContent = n ? String(n) : "";
     } else $("inboxBadge").textContent = "";
+    if (canvasEditor && s.layout) canvasEditor.update(s);
     if (layoutEditor && s.layout) layoutEditor.update(s);
     $("taskCount").textContent = t("openTasks", { open: s.tasks.open, done: s.tasks.done });
     if (guide && !guideReady) { guideReady = true; guide.refresh(); }
@@ -555,9 +561,10 @@
       inboxOptions: { questions: false, newChatters: true, ping: true }, inboxOn: true, historyOn: true,
       notes: { current: "rules", pages: [{ name: "rules", text: "# Chat rules\n- Be **kind**\n- No spoilers" }, { name: "schedule", text: "# This week\n- Mon: study" }] },
       presets: { "Study session": { saved: now - 86400000, settings: {} }, "Just chatting": { saved: now - 3600000, settings: {} } },
-      windows: { right: { views: ["chat", "notes"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: false },
-        top: { views: ["pomo"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: true } },
-      pomoWin: "", rights: { by: "streamer", admins: ["julichan"], mods: [], cfgAdmins: ["mevdione"], cfgMods: [] },
+      windows: { right: { views: ["chat", "notes"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: false, rect: { x: 75, y: 3, w: 23, h: 45 } },
+        top: { views: ["pomo"], layout: { count: 1, direction: "rows", sizes: [100], assign: {} }, title: true, rect: { x: 40, y: 3, w: 20, h: 25 } } },
+      pomoWin: "", winMode: params.has("canvas") ? "canvas" : "sources", mainRect: { x: 1.5, y: 3, w: 20, h: 55 }, canvas: { w: 1920, h: 1080 },
+      rights: { by: "streamer", admins: ["julichan"], mods: [], cfgAdmins: ["mevdione"], cfgMods: [] },
       groupBy: "challenge", title: "Study with me", check: true, strike: true, fun: true, funOn: true, funSound: true, smileys: "only", mentions: true,
       smileyBinds: { laugh: ["LUL", "😂"], applause: ["SeemsGood"], boo: ["DansGame"] }, soundMinUsers: 3, soundCooldown: 10, reactSeconds: 5,
       scenePresets: { "Study": "Study session", "Just chatting": "Just chatting" },

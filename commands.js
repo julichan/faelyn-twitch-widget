@@ -155,6 +155,9 @@ window.FAELYN_WIDGET_COMMANDS = {
       background: { who: "admin", cmd: "win:background" },
       remove: { who: "admin", cmd: "win:remove" },
       obs: { who: "admin", cmd: "win:obs" },
+      // sources | canvas: separate OBS sources, or every window inside the main source (placed with place).
+      mode: { who: "admin", cmd: "win:mode" },
+      place: { who: "admin", cmd: "win:place" },
       reset: { who: "admin", cmd: "win:reset" },
     },
   },

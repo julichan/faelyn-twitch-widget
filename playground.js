@@ -22,7 +22,7 @@
       uiLang: "Display language", widgetLangs: "Widget languages", opacity: "Background opacity", behind: "Behind", stripes: "test stripes",
       nothing: "nothing", newStream: "New stream", newStreamTitle: "Thanks view: start counting a new stream", reset: "Reset everything",
       resizeHint: "Drag a title bar to move a source, its bottom-right corner to resize it (like the OBS source's Width × Height).", chat: "Chat",
-      mainOverlay: "Overlay",
+      mainOverlay: "Overlay", canvasOverlay: "Overlay: one OBS source covering the canvas (windows inside)",
       chatHint: "Nothing is sent to Twitch and your real list isn't touched. The state is kept while this tab is open. Pomodoro durations can be as short as 0.1 min here to watch phases switch.",
       panel: "Control panel", panelSmall: "(as docked in OBS)", window: "Window", panelCmd: "Panel: {cmd}",
       langChanged: "Language changed (the overlay reloads, its content is kept).",
@@ -33,7 +33,7 @@
       uiLang: "Langue d'affichage", widgetLangs: "Langues du widget", opacity: "Opacité du fond", behind: "Derrière", stripes: "rayures de test",
       nothing: "rien", newStream: "Nouveau live", newStreamTitle: "Vue Merci : recommencer le comptage pour un nouveau live", reset: "Tout réinitialiser",
       resizeHint: "Tire une barre de titre pour déplacer une source, son coin en bas à droite pour la redimensionner (comme la largeur × hauteur de la source OBS).", chat: "Chat",
-      mainOverlay: "Overlay",
+      mainOverlay: "Overlay", canvasOverlay: "Overlay : une seule source OBS qui couvre le canevas (fenêtres dedans)",
       chatHint: "Rien n'est envoyé à Twitch et ta vraie liste n'est pas touchée. L'état est gardé tant que cet onglet est ouvert. Ici, les durées du pomodoro peuvent descendre à 0,1 min pour voir les phases changer.",
       panel: "Panneau de contrôle", panelSmall: "(comme dans OBS)", window: "Fenêtre", panelCmd: "Panneau : {cmd}",
       langChanged: "Langue changée (l'overlay se recharge, son contenu est gardé).",
@@ -45,6 +45,7 @@
   function applyTexts() {
     document.documentElement.lang = opts.ui;
     for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+    if (opts.canvas) $("mainObj").querySelector(".cap b").textContent = t("canvasOverlay");
     $("newStream").title = t("newStreamTitle");
     for (const [n, obj] of Object.entries(winFrames)) obj.querySelector(".name").textContent = `${t("window")} “${n}”`;
   }
@@ -208,7 +209,10 @@
       $("overlay").contentWindow.postMessage({ fw: "hello" }, "*"); // fresh state for the panel
       if (guide) guide.refresh();
     } else if (m.fw === "state") {
-      syncWindows(Object.keys(m.state.windows || {}));
+      // Canvas mode: the windows are inside the overlay itself, which becomes a 16:9 "OBS canvas".
+      const canvas = m.state.winMode === "canvas";
+      syncWindows(canvas ? [] : Object.keys(m.state.windows || {}));
+      setCanvas(canvas);
       lastState = m.state;
       toPanel({ kind: "state", state: m.state });
     } else if (m.fw === "presetImported" || m.fw === "historyResult") {
@@ -229,6 +233,19 @@
   function saveOpts() {
     try { sessionStorage.setItem("faelyn-playground-opts", JSON.stringify(opts)); } catch (e) { /* ignore */ }
   }
+  // Into canvas mode: the overlay takes a 16:9 size (its card size before is kept to come back to it).
+  function setCanvas(on) {
+    if (!!opts.canvas === on) return;
+    opts.canvas = on;
+    if (on) {
+      opts.cardSize = { w: opts.w, h: opts.h };
+      const room = Math.max(480, Math.min(1280, $("stage").clientWidth - 40));
+      applySize(room, Math.round((room * 9) / 16));
+    } else if (opts.cardSize) applySize(opts.cardSize.w, opts.cardSize.h);
+    $("mainObj").querySelector(".cap b").textContent = t(on ? "canvasOverlay" : "mainOverlay");
+    saveOpts();
+  }
+
   function applySize(w, h) {
     opts.w = Math.max(160, Math.min(1920, Math.round(Number(w) || 380)));
     opts.h = Math.max(80, Math.min(1080, Math.round(Number(h) || 600)));

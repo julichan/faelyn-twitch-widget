@@ -3,6 +3,21 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.4.0 — 2026-12-15
+
+**Windows**
+- Canvas mode: every window can be drawn inside the main source instead of having an OBS source of its own.
+  The main source covers the OBS canvas and the main card and each window are boxes placed in it, so windows
+  and presets never add or delete OBS sources. `!f-windows-mode canvas|sources`, the control panel, or
+  `windowMode: "canvas"` in `config.appearance.js`. With the OBS connection on, the main source is fitted to the
+  canvas automatically (and put back as it was in sources mode).
+- Boxes are placed with `!f-windows-place <name|main> x y [width height]` (in % of the canvas) or by dragging
+  them on the canvas miniature in the control panel's 🪟 Windows tab. Places are kept in presets; starting
+  places: `place` on a window and `mainPlace` in `config.appearance.js`.
+
+**Playground**
+- In canvas mode the overlay becomes a 16:9 canvas with the windows inside.
+
 ## 2.3.0 — 2026-12-10
 
 **Windows**

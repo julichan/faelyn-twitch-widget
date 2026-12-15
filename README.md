@@ -16,7 +16,7 @@ third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
 (challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `config.connection.js` / `config.features.js` / `config.appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
-`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` / `demo.webp` (demo video and its animated preview), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
+`version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `canvaseditor.js` (windows mode and canvas miniature), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` / `demo.webp` (demo video and its animated preview), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
 
 [![Demo: commands typed in chat, the overlay reacting, the control panel, an extra window](demo.webp)](demo.mp4)
 
@@ -170,6 +170,43 @@ Without a name it's the main card (`main` also works). The control panel's layou
 
 Streamer and admins only. Starting windows: `windows` in `config.appearance.js`. Changes are saved and kept in
 presets; editing `windows` in `config.appearance.js` takes over again.
+
+### One source for everything (canvas mode)
+
+Instead of one OBS source per window, every window can be drawn **inside the main source**. The main source
+then covers the whole OBS canvas (e.g. 1920×1080, transparent), and the main card and each window are boxes
+placed in it. Nothing is ever added to or deleted from OBS when windows or presets change: loading a preset
+only moves, shows or hides boxes, so the scene can't break on stream.
+
+1. Switch it on: `!f-windows-mode canvas` (French `!f-fenetres-mode canevas`), or the control panel's
+   🪟 Windows tab → **One source (canvas)**, or `windowMode: "canvas"` in `config.appearance.js`.
+2. The main source must cover the OBS canvas. With the OBS connection on (see
+   [Control panel](#control-panel-obs-dock)) this is automatic: the main source gets the canvas size and goes to
+   the top left of the live scene, unscaled. Its size and place before are kept and come back with
+   `!f-windows-mode sources`. Without the connection, set it yourself in the source's properties and transform.
+3. Place the boxes: in the control panel, a miniature of the canvas shows the main card (green) and each
+   window; drag a box to move it, its bottom-right corner to resize it. Clicking a box picks that window in
+   the layout editor under it. Or from chat:
+
+| English | Français | Effect |
+|---|---|---|
+| `!f-windows-mode` | `!f-fenetres-mode` | Says which mode is on |
+| `!f-windows-mode canvas` / `sources` | `!f-fenetres-mode canevas` / `sources` | One source for everything / one source per window |
+| `!f-windows-place right 75 3 23 45` | `!f-fenetres-placer droite 75 3 23 45` | x, y, width, height of window `right`, in % of the canvas |
+| `!f-windows-place right 60 10` | `!f-fenetres-placer droite 60 10` | Moves it, same size |
+| `!f-windows-place main 2 3 22 60` | `!f-fenetres-placer principale 2 3 22 60` | The main card's box |
+| `!f-windows-place right` | `!f-fenetres-placer droite` | Says where it is |
+
+- Places are kept in presets, so each preset can have its own arrangement. Starting places: `place: [x, y, w, h]`
+  on a window and `mainPlace` in `config.appearance.js`.
+- A window switched off (`!f-windows-enable right off`) disappears and keeps its place.
+- The windows' own OBS sources from sources mode, if any, stay empty in canvas mode and can be deleted;
+  `!f-windows-obs` does nothing then.
+- Everything else works as before: views, layout, title, background and pomodoro per window.
+- One browser source uses less memory than several. The source is as big as the canvas, though: keep the
+  windows' backgrounds light if the PC is short on GPU.
+- In the [playground](#preview-without-twitch), canvas mode turns the overlay into a 16:9 canvas with the
+  windows inside, instead of separate frames.
 
 ## Commands and help
 
@@ -817,7 +854,7 @@ The settings are split into three files, each opened with any text editor (Notep
 |---|---|---|
 | `config.connection.js` | `channel` (required), the Twitch login (`clientId`, `refreshToken`) and the OBS WebSocket password | **Never**: never show it on stream |
 | `config.features.js` | Command `shortcuts`, rights (`whoCanUse`, `allowedUsers`, `whoCanAdmin`, `whoCanMod`, `whoSetsRights`), `languages`, starting `views`, `notes`, inbox and history, requests per viewer, task limits, reactions (`fun`), `pomodoro` | Yes |
-| `config.appearance.js` | `title`, `layout`, extra `windows`, colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
+| `config.appearance.js` | `title`, `layout`, extra `windows` (`windowMode`, `mainPlace`), colors, fonts, `checkmark` / `strikethrough`, ordering, scrolling and switching speeds | Yes |
 
 For a first run, only `channel` and the login lines in `config.connection.js` are needed. `checkmark` / `strikethrough`
 are each `true` or `false`, both on by default. Changing a setting in a settings file

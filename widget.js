@@ -17,12 +17,18 @@
     return w === "main" ? "" : w;
   })();
   const FOLLOWER = !!WINDOW && (PLAYGROUND || !DEMO);
+  // overlay.html?window=<name>&embed: a window drawn inside the main source (canvas mode). The main overlay
+  // hands it its saves directly, so it needs no shared storage.
+  const EMBED = FOLLOWER && params.has("embed") && window.parent !== window;
   const STATE_KEY = PLAYGROUND ? PLAY_KEY : STORE_KEY;
   const LIVE_KEY = PLAYGROUND ? PLAY_KEY + ":live" : "faelyn-widget-live:" + channel;
-  const store = () => (PLAYGROUND ? sessionStorage : localStorage);
+  const memStore = { data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+  const store = () => (EMBED ? memStore : PLAYGROUND ? sessionStorage : localStorage);
+  // Canvas mode: window name → its frame inside this (main) overlay.
+  const canvasFrames = {};
   // An extra window that finds nothing saved can't see the main overlay's storage (other address).
   let noData = false;
-  try { noData = FOLLOWER && !store().getItem(STATE_KEY); } catch (e) { noData = FOLLOWER; }
+  try { noData = FOLLOWER && !EMBED && !store().getItem(STATE_KEY); } catch (e) { noData = FOLLOWER && !EMBED; }
   const MIN_MINUTES = PLAYGROUND ? 0.1 : 1;
   const EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
 
@@ -269,10 +275,35 @@
         background: c.background !== false,
         // title: "Some text" = shown, with its own text (else the main title).
         titleText: typeof c.title === "string" ? c.title.trim().slice(0, 60) : "",
+        // place: [x, y, width, height] in % of the canvas (canvas mode only).
+        ...(c.place ? { rect: normRect(c.place) } : {}),
       };
     }
     return out;
   }
+
+  // Canvas mode: a box { x, y, w, h } in % of the main source, kept inside it.
+  function normRect(r, dflt) {
+    const a = Array.isArray(r) ? r : r && typeof r === "object" ? [r.x, r.y, r.w, r.h] : [];
+    const d = dflt || { x: 0, y: 0, w: 20, h: 50 };
+    const num = (v, f) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : f);
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const w = r1(Math.min(100, Math.max(3, num(a[2], d.w))));
+    const h = r1(Math.min(100, Math.max(3, num(a[3], d.h))));
+    return { x: r1(Math.min(100 - w, Math.max(0, num(a[0], d.x)))), y: r1(Math.min(100 - h, Math.max(0, num(a[1], d.y)))), w, h };
+  }
+  const MAIN_RECT = { x: 1.5, y: 3, w: 20, h: 55 };
+  // Where a window without a place of its own goes: in a row right of the main card, then a second row.
+  function defaultRect(i) {
+    const col = (i + 1) % 4;
+    return { x: 1.5 + col * 24.5, y: (i + 1) >= 4 ? 45 : 3, w: 20, h: (i + 1) >= 4 ? 50 : 40 };
+  }
+  const winRect = (n) => {
+    const names = Object.keys(state.windows || {});
+    const w = (state.windows || {})[n];
+    return w && w.rect ? normRect(w.rect) : defaultRect(Math.max(0, names.indexOf(n)));
+  };
+  const mainRect = () => normRect(state.mainRect, MAIN_RECT);
   const windowsSig = JSON.stringify(cfg.windows || {});
   // The pomodoro bar shows in one window only: "" = the main one, else an extra window's name.
   function cfgPomoWin() {
@@ -292,6 +323,15 @@
     state.pomoWin = Object.keys(state.windows).find((n) => state.windows[n].pomo) || "";
   }
   for (const w of Object.values(state.windows)) delete w.pomo;
+  // How windows reach OBS: "sources" (one browser source each) | "canvas" (drawn inside the main source).
+  const cfgWinMode = cfg.windowMode === "canvas" ? "canvas" : "sources";
+  const canvasSig = JSON.stringify([cfgWinMode, cfg.mainPlace || null]);
+  if (state.canvasSig !== canvasSig) {
+    state.winMode = cfgWinMode;
+    state.mainRect = cfg.mainPlace ? normRect(cfg.mainPlace, MAIN_RECT) : null;
+    state.canvasSig = canvasSig;
+  }
+  if (state.winMode !== "canvas") state.winMode = "sources";
 
   const pomoSig = JSON.stringify(pc);
   if (state.pomoSig !== pomoSig || !state.pomo) {
@@ -367,7 +407,7 @@
 
   function load() {
     try {
-      const raw = PLAYGROUND ? sessionStorage.getItem(PLAY_KEY) : localStorage.getItem(STORE_KEY);
+      const raw = store().getItem(STATE_KEY);
       if (raw) return JSON.parse(raw);
     } catch (e) { console.warn("faelyn-widget: cannot read storage", e); }
     return { seq: 0, users: {} };
@@ -376,12 +416,13 @@
   function save() {
     if (FOLLOWER || (DEMO && !PLAYGROUND)) return;
     try {
+      const text = JSON.stringify(state);
       if (PLAYGROUND) {
-        const text = JSON.stringify(state);
         sessionStorage.setItem(PLAY_KEY, text);
         // The playground's window frames don't share this frame's session storage: the page passes it on.
         window.parent.postMessage({ fw: "follow", key: PLAY_KEY, text }, "*");
-      } else localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      } else localStorage.setItem(STORE_KEY, text);
+      feedCanvas(STATE_KEY, text);
     }
     catch (e) { console.warn("faelyn-widget: cannot write storage", e); }
   }
@@ -1700,6 +1741,55 @@
     liveSent = text;
     try { store().setItem(LIVE_KEY, text); } catch (e) { console.warn("faelyn-widget: cannot share chat lines", e); }
     if (PLAYGROUND) window.parent.postMessage({ fw: "follow", key: LIVE_KEY, text }, "*");
+    feedCanvas(LIVE_KEY, text);
+  }
+
+  // ---- Canvas mode: the main source covers the OBS canvas; its card and every window are boxes in it ----
+  // Each window is a frame (overlay.html?window=<name>&embed, canvasFrames) fed by this overlay's saves.
+  const canvasOn = () => state.winMode === "canvas" && !WINDOW && !(DEMO && !PLAYGROUND);
+  function feedCanvas(key, text) {
+    for (const f of Object.values(canvasFrames)) if (f.contentWindow) f.contentWindow.postMessage({ fw: "follow", key, text }, "*");
+  }
+  function boxVars(el, r) {
+    el.style.setProperty("--x", r.x + "%");
+    el.style.setProperty("--y", r.y + "%");
+    el.style.setProperty("--w", r.w + "%");
+    el.style.setProperty("--h", r.h + "%");
+  }
+  function embedUrl(name) {
+    const u = new URL(location.href);
+    u.searchParams.set("window", name);
+    u.searchParams.set("embed", "");
+    return "overlay.html" + u.search.replace(/=(&|$)/g, "$1");
+  }
+  function renderCanvas() {
+    const on = canvasOn();
+    document.body.classList.toggle("canvas", on);
+    boxVars(document.getElementById("panel"), mainRect());
+    const want = on ? Object.keys(state.windows || {}) : [];
+    for (const n of Object.keys(canvasFrames)) {
+      if (want.includes(n)) continue;
+      canvasFrames[n].remove();
+      delete canvasFrames[n];
+    }
+    for (const n of want) {
+      let f = canvasFrames[n];
+      if (!f) {
+        f = document.createElement("iframe");
+        f.className = "winframe";
+        f.title = n;
+        f.setAttribute("allowtransparency", "true");
+        f.onload = () => {
+          f.contentWindow.postMessage({ fw: "follow", key: STATE_KEY, text: JSON.stringify(state) }, "*");
+          f.contentWindow.postMessage({ fw: "follow", key: LIVE_KEY, text: JSON.stringify({ chat: chatView.exportAll(), channelName, liveStartedAt }) }, "*");
+        };
+        f.src = embedUrl(n);
+        document.body.insertBefore(f, document.getElementById("status"));
+        canvasFrames[n] = f;
+      }
+      boxVars(f, winRect(n));
+      f.hidden = !winOn(state.windows[n]);
+    }
   }
 
   function loadLive() {
@@ -1838,8 +1928,67 @@
   }
   let obsQueue = Promise.resolve();
   function obsSyncWindows(added, removed, reply) {
+    // Canvas mode: windows live inside the main source, OBS sources are never created or deleted.
+    if (state.winMode === "canvas") return;
     if (FOLLOWER || !bridge || !bridge.isReady() || (!added.length && !removed.length)) return;
     obsQueue = obsQueue.then(() => obsSync(added, removed, reply)).catch((e) => console.warn("faelyn-widget: OBS windows", e));
+  }
+  const TR_KEEP = ["positionX", "positionY", "scaleX", "scaleY", "rotation", "alignment", "cropLeft", "cropRight", "cropTop", "cropBottom"];
+  async function mainItem() {
+    const main = (await obsOverlays()).find((x) => !x.win);
+    if (!main) return null;
+    const sc = await bridge.request("GetCurrentProgramScene");
+    const sceneName = sc.currentProgramSceneName || sc.sceneName;
+    let id = null;
+    let tr = null;
+    try {
+      id = (await bridge.request("GetSceneItemId", { sceneName, sourceName: main.name })).sceneItemId;
+      tr = (await bridge.request("GetSceneItemTransform", { sceneName, sceneItemId: id })).sceneItemTransform;
+    } catch (e) { id = null; }
+    return { main, sceneName, id, tr };
+  }
+  // Canvas mode on: the main source takes the OBS canvas size, at the top left of the live scene, unscaled.
+  // Its size and place before are kept (state.sourcesPrev) to come back to them in sources mode.
+  function obsCanvasFit(reply) {
+    if (FOLLOWER || !bridge || !bridge.isReady()) return;
+    obsQueue = obsQueue.then(async () => {
+      const it = await mainItem();
+      if (!it) return reply("windowObsNoMainCanvas");
+      const v = await bridge.request("GetVideoSettings");
+      const w = Number(v.baseWidth) || 1920;
+      const h = Number(v.baseHeight) || 1080;
+      if (!state.sourcesPrev) {
+        const tr = it.tr ? Object.fromEntries(TR_KEEP.filter((k) => k in it.tr).map((k) => [k, it.tr[k]])) : null;
+        if (tr && it.tr.boundsType && it.tr.boundsType !== "OBS_BOUNDS_NONE") Object.assign(tr, { boundsType: it.tr.boundsType, boundsWidth: it.tr.boundsWidth, boundsHeight: it.tr.boundsHeight, boundsAlignment: it.tr.boundsAlignment });
+        state.sourcesPrev = { w: Number(it.main.st.width) || 0, h: Number(it.main.st.height) || 0, scene: it.sceneName, tr };
+      }
+      await bridge.request("SetInputSettings", { inputName: it.main.name, inputSettings: { width: w, height: h } });
+      if (it.id !== null) {
+        await bridge.request("SetSceneItemTransform", { sceneName: it.sceneName, sceneItemId: it.id, sceneItemTransform: {
+          positionX: 0, positionY: 0, scaleX: 1, scaleY: 1, rotation: 0, alignment: 5, boundsType: "OBS_BOUNDS_NONE", cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 } });
+      }
+      save();
+      reply("windowObsFit", { source: it.main.name, w, h, scene: it.sceneName });
+    }).catch((e) => { console.warn("faelyn-widget: OBS canvas", e); reply("windowObsFitFailed", { error: e.message }); });
+  }
+  // Back to sources mode: the main source gets its size and place from before canvas mode.
+  function obsCanvasRestore(reply) {
+    const prev = state.sourcesPrev;
+    if (FOLLOWER || !prev || !bridge || !bridge.isReady()) return;
+    obsQueue = obsQueue.then(async () => {
+      const main = (await obsOverlays()).find((x) => !x.win);
+      if (!main) return;
+      if (prev.w && prev.h) await bridge.request("SetInputSettings", { inputName: main.name, inputSettings: { width: prev.w, height: prev.h } });
+      if (prev.tr && prev.scene) {
+        try {
+          const id = (await bridge.request("GetSceneItemId", { sceneName: prev.scene, sourceName: main.name })).sceneItemId;
+          await bridge.request("SetSceneItemTransform", { sceneName: prev.scene, sceneItemId: id, sceneItemTransform: prev.tr });
+        } catch (e) { /* no longer in that scene */ }
+      }
+      delete state.sourcesPrev;
+      save();
+      reply("windowObsRestore", { source: main.name, w: prev.w || "?", h: prev.h || "?" });
+    }).catch((e) => console.warn("faelyn-widget: OBS canvas", e));
   }
   async function obsSync(added, removed, reply) {
     const all = await obsOverlays();
@@ -1944,8 +2093,11 @@
       chatCount: chatCount(),
       layout: state.layout,
       groups: areaGroups(winView("")),
-      windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, groups: areaGroups(winView(n)) }])),
+      windows: Object.fromEntries(Object.entries(state.windows || {}).map(([n, w]) => [n, { ...w, rect: winRect(n), groups: areaGroups(winView(n)) }])),
       pomoWin: state.pomoWin || "",
+      winMode: state.winMode,
+      mainRect: mainRect(),
+      canvas: { w: window.innerWidth || 0, h: window.innerHeight || 0 },
       pomoStyle: pomoStyle(),
       viewLabels: Object.fromEntries(VIEW_ORDER.map((v) => [v, labelOn(v)])),
       rights: { by: rightsBy(), admins: state.rights.admins, mods: state.rights.mods, cfgAdmins: [...adminUsers], cfgMods: [...cfgModUsers] },
@@ -2121,8 +2273,10 @@
   }
 
   function render() {
-    // This window is disabled: draw nothing (its OBS source stays where it is).
-    const off = !!WINDOW && !!(state.windows || {})[WINDOW] && !winOn(state.windows[WINDOW]);
+    // This window is disabled: draw nothing (its OBS source stays where it is). In canvas mode a window's
+    // own OBS source draws nothing either: the window shows inside the main source.
+    const off = !!WINDOW && ((!!(state.windows || {})[WINDOW] && !winOn(state.windows[WINDOW])) || (state.winMode === "canvas" && !EMBED));
+    if (!WINDOW) renderCanvas();
     document.body.classList.toggle("winOff", off);
     // This window's background switched off: a fully transparent card.
     document.body.classList.toggle("bgOff", !!WINDOW && ((state.windows || {})[WINDOW] || {}).background === false);
@@ -2194,6 +2348,7 @@
       notesShow: (state.notes && state.notes.current) || null,
       windows: state.windows || {},
       pomoWin: state.pomoWin || "",
+      mainRect: state.mainRect || null,
       pomoStyle: state.pomoStyle || null,
       viewLabels: state.viewLabels || null,
     }));
@@ -2249,7 +2404,7 @@
       for (const [n, w] of Object.entries(s.windows)) {
         if (!WIN_NAME.test(n) || !w || Object.keys(out).length >= MAX_WINDOWS) continue;
         out[n] = { views: VIEW_ORDER.filter((v) => Array.isArray(w.views) && w.views.includes(v)), layout: normLayout(w.layout), title: !!w.title, enabled: w.enabled !== false, background: w.background !== false,
-          titleText: typeof w.titleText === "string" ? w.titleText.slice(0, 60) : "" };
+          titleText: typeof w.titleText === "string" ? w.titleText.slice(0, 60) : "", ...(w.rect ? { rect: normRect(w.rect) } : {}) };
       }
       state.windows = out;
       const pw = typeof s.pomoWin === "string" ? s.pomoWin : Object.keys(s.windows).find((n) => out[n] && s.windows[n].pomo) || "";
@@ -2259,6 +2414,7 @@
       const after = Object.keys(state.windows || {});
       obsSyncWindows(after.filter((n) => !winsBefore.includes(n)), winsBefore.filter((n) => !after.includes(n)), reply);
     }
+    if ("mainRect" in s) state.mainRect = s.mainRect ? normRect(s.mainRect, MAIN_RECT) : null;
     if ("pomoStyle" in s) state.pomoStyle = pomoView.STYLES.includes(s.pomoStyle) ? s.pomoStyle : null;
     if (state.views.pomo) placePomoView("", false);
     else {
@@ -2405,7 +2561,9 @@
   };
 
   // !f-windows-<action>: list | views <name> <view…>|none|+v|-v | title|pomo <name> on|off | remove <name> | reset.
-  function windowsCommand(action, arg, lang, reply) {
+  function windowsCommand(action, arg, lang, baseReply) {
+    // Canvas mode: replies that speak of OBS sources have a canvas wording (<key>Canvas) where needed.
+    const reply = (k, v) => baseReply(state.winMode === "canvas" && P(lang).messages[k + "Canvas"] ? k + "Canvas" : k, v);
     const W = state.windows;
     const toks = arg.split(/\s+/).filter(Boolean);
     const name = String(toks[0] || "").toLowerCase();
@@ -2440,7 +2598,7 @@
           else set.add(v);
         }
         if (!w) {
-          w = W[name] = { views: [], layout: normLayout({}), title: false };
+          w = W[name] = { views: [], layout: normLayout({}), title: false, rect: defaultRect(Object.keys(W).length) };
           obsSyncWindows([name], [], reply);
         }
         w.views = VIEW_ORDER.filter((v) => set.has(v));
@@ -2486,16 +2644,51 @@
         if (opt === "on" || opt === "off") { w.enabled = opt === "on"; changed(); }
         return reply("windowEnabled", { name, state: onOff(winOn(w)) });
       }
+      // sources | canvas: separate OBS sources, or every window drawn inside the main source. Alone: the mode.
+      case "mode": {
+        const opt = normArg(name);
+        if (opt === "canvasArg" || opt === "sourcesArg") {
+          const was = state.winMode;
+          state.winMode = opt === "canvasArg" ? "canvas" : "sources";
+          changed();
+          // Canvas: the main source covers the OBS canvas (again, if asked twice). Sources: back as before, and
+          // the windows' sources added if missing.
+          if (state.winMode === "canvas") obsCanvasFit(reply);
+          else if (was === "canvas") { obsCanvasRestore(reply); obsSyncWindows(Object.keys(W), [], reply); }
+        }
+        return reply(state.winMode === "canvas" ? "windowModeCanvas" : "windowModeSources");
+      }
+      // <name|main> x y [w h]: the box in % of the canvas (canvas mode). Without numbers: where it is.
+      case "place": {
+        const main = isMainWord(name);
+        if (!toks.length) return reply("windowPlaceUsage");
+        if (!main && !W[name]) return reply("windowNotFound", { name: toks[0] });
+        const cur = main ? mainRect() : winRect(name);
+        const nums = toks.slice(1).map((x) => Number(String(x).replace(/%$/, "").replace(",", ".")));
+        const label = main ? P(lang).args.mainWin[0] : name;
+        if (nums.length) {
+          if ((nums.length !== 2 && nums.length !== 4) || !nums.every(Number.isFinite)) return reply("windowPlaceUsage");
+          const r = normRect(nums.length === 2 ? { x: nums[0], y: nums[1], w: cur.w, h: cur.h } : { x: nums[0], y: nums[1], w: nums[2], h: nums[3] }, cur);
+          if (main) state.mainRect = r;
+          else W[name].rect = r;
+          changed();
+        }
+        const r = main ? mainRect() : winRect(name);
+        return reply(state.winMode === "canvas" ? "windowPlace" : "windowPlaceSources", { name: label, x: r.x, y: r.y, w: r.w, h: r.h });
+      }
       // Adds the window's OBS source again (if it was deleted in OBS), or every window's without a name.
       case "obs": {
         const names = toks.length ? [name] : Object.keys(W);
         if (toks.length && !W[name]) return reply("windowNotFound", { name: toks[0] });
+        if (state.winMode === "canvas") return reply("windowObsCanvas");
         if (!bridge || !bridge.isReady()) return reply("windowObsOff");
         obsSyncWindows(names, [], reply);
         return;
       }
       case "remove": {
         if (!W[name]) return reply("windowNotFound", { name: toks[0] || "?" });
+        // The others keep their place on the canvas (a default place depends on the window's rank).
+        for (const n of Object.keys(W)) if (!W[n].rect) W[n].rect = winRect(n);
         delete W[name];
         if (state.pomoWin === name) state.pomoWin = "";
         changed();
@@ -2808,6 +3001,7 @@
       state = s;
       state.windows ||= {};
       noData = false;
+      document.body.classList.remove("waiting");
       applyBackground();
       render();
       renderStatus();
@@ -2819,6 +3013,7 @@
   }
 
   window.addEventListener("storage", (e) => {
+    if (EMBED) return;
     if (FOLLOWER) {
       // Cleared (reset): the main overlay reloads and saves again; follow it.
       if (e.key === STATE_KEY && e.newValue === null) return setTimeout(() => location.reload(), 800);
@@ -2826,15 +3021,20 @@
     }
     if (e.key === STORE_KEY) { state = load(); render(); }
   });
-  // In the playground, frames don't share session storage: the page relays the main overlay's saves.
-  if (FOLLOWER && PLAYGROUND) {
+  // In the playground, frames don't share session storage: the page relays the main overlay's saves. A window
+  // drawn inside the main source (canvas mode) gets them from that overlay, its parent frame.
+  if (FOLLOWER && (PLAYGROUND || EMBED)) {
     window.addEventListener("message", (ev) => {
       const m = ev.data || {};
       if (m.fw !== "follow" || (m.key !== STATE_KEY && m.key !== LIVE_KEY)) return;
-      try { sessionStorage.setItem(m.key, m.text); } catch (e) { return; }
+      if (EMBED && ev.source !== window.parent) return;
+      try { store().setItem(m.key, m.text); } catch (e) { return; }
       followStorage(m.key);
     });
   }
+  if (EMBED) document.body.classList.add("embed", "waiting");
+  // The canvas size goes to the control panel (its miniature keeps the same shape).
+  if (!WINDOW) window.addEventListener("resize", () => schedulePanelState());
 
   start();
 })();

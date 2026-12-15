@@ -13,6 +13,8 @@ window.FaelynLayoutEditor = (container, opts) => {
       bg: "Background", bgHint: "Off: fully transparent card (text only)",
       enabled: "Shown", disabled: "Off: shows nothing, but keeps its settings and its OBS source",
       obs: "Add it in OBS as a browser source: overlay.html?window={n}",
+      inCanvas: "Canvas mode: it shows inside the main source; place it on the canvas above.",
+      disabledCanvas: "Off: shows nothing, but keeps its settings and its place",
     },
     fr: {
       areas: "Zones", stacked: "Empilées", side: "Côte à côte", tray: "Automatique (dépose ici)", auto: "placée automatiquement",
@@ -24,6 +26,8 @@ window.FaelynLayoutEditor = (container, opts) => {
       bg: "Fond", bgHint: "Non : carte totalement transparente (texte seul)",
       enabled: "Affichée", disabled: "Non : n'affiche rien, mais garde ses réglages et sa source OBS",
       obs: "Ajoute-la dans OBS en source navigateur : overlay.html?window={n}",
+      inCanvas: "Mode canevas : elle s'affiche dans la source principale ; place-la sur le canevas au-dessus.",
+      disabledCanvas: "Non : n'affiche rien, mais garde ses réglages et sa place",
     },
   }[opts.lang === "fr" ? "fr" : "en"];
 
@@ -154,7 +158,7 @@ window.FaelynLayoutEditor = (container, opts) => {
     // Off: the window shows nothing but keeps its settings and its OBS source.
     const enOn = c.win.enabled !== false;
     const en = el("button", enOn ? "" : "le-confirm", `${T.enabled}: ${enOn ? T.on : T.offWord}`);
-    en.title = T.disabled;
+    en.title = state.winMode === "canvas" ? T.disabledCanvas : T.disabled;
     en.onclick = () => opts.send(`windows-enable ${sel} ${enOn ? "off" : "on"}`);
     row2.append(en);
     const bgOn = c.win.background !== false;
@@ -191,7 +195,7 @@ window.FaelynLayoutEditor = (container, opts) => {
     setT.onclick = () => opts.send(`windows-title ${sel} ${ti.value.trim() || "reset"}`);
     ti.onkeydown = (e) => { if (e.key === "Enter") { setT.click(); ti.blur(); } };
     row3.append(el("span", "", T.title), ti, setT);
-    root.append(row2, row3, el("div", "le-hint", T.obs.replace("{n}", sel)));
+    root.append(row2, row3, el("div", "le-hint", state.winMode === "canvas" ? T.inCanvas : T.obs.replace("{n}", sel)));
   }
 
   function render() {
@@ -314,5 +318,11 @@ window.FaelynLayoutEditor = (container, opts) => {
       render();
     },
     refresh() { render(); },
+    // Edit this window ("" = the main one), e.g. picked on the canvas miniature.
+    select(n) {
+      if (n && !wins()[n]) return;
+      sel = n || "";
+      render();
+    },
   };
 };

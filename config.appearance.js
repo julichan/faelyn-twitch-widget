@@ -28,8 +28,17 @@ window.FAELYN_WIDGET_CONFIG = Object.assign(window.FAELYN_WIDGET_CONFIG || {}, {
   // enabled: false = the window is kept (and its OBS source) but shows nothing. Streamer/admins: !f-windows-enable right off.
   // background: false = a fully transparent card (text only). Streamer/admins: !f-windows-background right off.
   // title: false | true (the main title) | "Some text" (its own title). Streamer/admins: !f-windows-title right Chat corner.
+  // place: [x, y, width, height] in % of the OBS canvas, used in canvas mode (see windowMode). Streamer/admins:
+  // !f-windows-place right 75 3 23 45, or drag it in the control panel.
   // Example: windows: { right: { views: ["chat", "notes"], areas: 2, direction: "rows", title: false, pomodoro: false } },
   windows: {},
+
+  // How extra windows reach OBS: "sources" (default: one OBS browser source per window, overlay.html?window=<name>)
+  // | "canvas" (one source only: the main source covers the OBS canvas, e.g. 1920×1080, and the main card and every
+  // window are drawn inside it, each at its place). Streamer/admins: !f-windows-mode canvas|sources, or the control panel.
+  windowMode: "sources",
+  // Canvas mode: the main card's place, [x, y, width, height] in % of the canvas. Streamer/admins: !f-windows-place main 2 3 22 60.
+  mainPlace: [1.5, 3, 20, 55],
 
   // With several views on, each view scrolls down, back up, then waits this many seconds and the next
   // view comes. A view short enough not to scroll stays viewHoldSeconds instead.
