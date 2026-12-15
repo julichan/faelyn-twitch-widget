@@ -23,6 +23,8 @@ features, a patch fixes things; a major version may need you to change your sett
   off or removed: the Twitch chat-moderation events while the chat view, inbox or chat history is on (a window
   switched off or removed counts as off), OBS scene changes while a preset is assigned to a scene.
 - The chat view keeps no chat lines while it is off everywhere.
+- Thanks off everywhere (or only in a switched-off window): no counting and no follower checks with Twitch.
+  The live-status check (every 2 minutes) runs only while Thanks is shown or the default title shows the live time.
 
 **Playground**
 - In canvas mode the overlay becomes a 16:9 canvas with the windows inside.

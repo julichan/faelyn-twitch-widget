@@ -496,8 +496,10 @@ follower who subscribes during the stream moves to Subscribers (still counted on
   Without it, only subscribers are counted.
 - The **streamer** and the bot account are never listed, even with a subscriber badge.
 - `thanks: { followers: false }` in `config.features.js` counts subscribers only (no headings then).
+- **Only while shown:** with the Thanks view off everywhere (main card and shown windows; a switched-off window
+  counts as off), nobody is counted and no follower is checked with Twitch.
 - **Once per stream:** the overlay asks Twitch every 2 minutes whether the channel is live and which
-  broadcast it is. Each subscriber counts once per broadcast, however much they chat; a new broadcast
+  broadcast it is (only while the Thanks view is shown or the default title, which shows the live time, is in use). Each subscriber counts once per broadcast, however much they chat; a new broadcast
   starts a new "present" list, and the counts keep adding up.
 - Saved with the rest of the overlay's data (OBS storage on the streaming PC), so counts survive
   restarts, including a restart in the middle of a stream.

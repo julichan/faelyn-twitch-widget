@@ -136,7 +136,8 @@
   }
 
   function thanksInput(msg) {
-    if (msg.panel || !msg.badges || !liveStreamId) return;
+    // Thanks off everywhere (main card and shown windows): no counting, no follower checks.
+    if (!viewOn("thanks") || msg.panel || !msg.badges || !liveStreamId) return;
     if (msg.badges.has("broadcaster") || msg.userId === auth.broadcasterId || (auth.userId && msg.userId === auth.userId)) return;
     if (thanks.markPresent(msg, liveStreamId)) return changed();
     if (!followersOn() || !followerScope() || thanks.isPresent(msg.userId)) return;
@@ -1923,9 +1924,28 @@
     if (FOLLOWER) return;
     // Chat view off everywhere: no chat lines kept (they come back from new messages when it is on again).
     if (!chatLinesOn()) chatView.clear();
+    if (!viewOn("thanks")) followChecked.clear();
     if (DEMO) return;
     if (bridge && bridge.syncEvents) bridge.syncEvents();
     syncSubs();
+    syncStreamCheck();
+  }
+
+  // Live status, asked to Twitch every 2 minutes: only while the Thanks view is shown or the default title
+  // (which shows the live time) is in use. Stopped otherwise; asked again at once when needed back.
+  let streamTimer = 0;
+  function syncStreamCheck() {
+    if (FOLLOWER || DEMO || !auth.broadcasterId) return;
+    const need = viewOn("thanks") || !customTitle();
+    if (need && !streamTimer) {
+      pollStream();
+      streamTimer = setInterval(pollStream, 120000);
+    } else if (!need && streamTimer) {
+      clearInterval(streamTimer);
+      streamTimer = 0;
+      liveStreamId = null;
+      liveStartedAt = null;
+    }
   }
   function chatLinesOn() { return viewOn("chat"); }
 
@@ -2972,8 +2992,7 @@
       if (!res.data.length) return setStatus("channelNotFound", { channel });
       auth.broadcasterId = res.data[0].id;
       channelName = res.data[0].display_name || channel;
-      pollStream();
-      setInterval(pollStream, 120000);
+      syncStreamCheck();
     } catch (e) {
       console.error(e);
       if (e.fatal) return authFailed(e);
