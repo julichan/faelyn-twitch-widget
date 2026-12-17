@@ -15,7 +15,7 @@ Built on Twitch's current chat API: EventSub WebSocket (`channel.chat.message`) 
 third-party service.
 
 Files: `overlay.html` (the OBS page, styles at the top), `widget.js` (logic), `challenges.js`
-(challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `config.connection.js` / `config.features.js` / `config.appearance.js` (settings, see Setup → Configure), `lang.js` (English and French texts and command words),
+(challenge view), `requests.js` (request view), `notes.js` (notes view), `commands.js` (chat command catalog), `config.connection.js` / `config.features.js` / `config.appearance.js` (settings, see Setup → Configure), `configoverride.js` (applies your optional `config.override.js`), `lang.js` (English and French texts and command words),
 `version.js` (version number), `CHANGELOG.md` (what changed in each version), `setup.html` (one-time login), `control.html` / `control.js` / `obsbridge.js` (OBS control panel), `canvaseditor.js` (windows mode and canvas miniature), `sounds/` (pomodoro chimes, boo/laugh/applause), `demo.mp4` / `demo.webp` (demo video and its animated preview), `playground.html` / `playground.js` / `commandguide.js` (interactive try-out and its command bar), `layouteditor.js` (drag-and-drop layout editor), `inboxui.js` (inbox & history), `presetui.js` (presets), `chatview.js` (chat view).
 
 [![Demo: commands typed in chat, the overlay reacting, the control panel, an extra window](demo.webp)](demo.mp4)
@@ -780,8 +780,14 @@ as `faelyn-twitch-widget-X.Y.Z.zip`, with its notes (the same as in [CHANGELOG.m
 version you run shows on the playground's title, in the control panel's top line (hover it) and in the
 overlay's browser console.
 
-**Updating:** your settings are in `config.connection.js`, `config.features.js` and `config.appearance.js`, and your data (tasks,
-challenges, notes, presets, login…) is saved in OBS, not in the files.
+**Updating:** your settings are in `config.connection.js`, `config.features.js` and `config.appearance.js` (or in your
+`config.override.js`, see Setup → Your overrides), and your data (tasks, challenges, notes, presets, login…) is saved in
+OBS, not in the files.
+
+*With all your settings in `config.override.js`:* unzip the new version over the old folder and refresh the OBS
+sources (step 4). Your file isn't in the zip, so it stays as it is.
+
+*Otherwise:*
 1. Keep a copy of your three settings files.
 2. Unzip the new version over the old folder (same place, so OBS keeps finding `overlay.html` and
    `control.html`).
@@ -792,16 +798,11 @@ challenges, notes, presets, login…) is saved in OBS, not in the files.
 4. In OBS, **Refresh cache of current page** on the overlay sources and the control panel dock.
 
 **Test overrides:** to try things with your own OBS without touching your settings files, create
-`config.test.js` next to them. It is loaded last by the overlay, the control panel and the playground, and
-any setting from the three files can be overridden there (objects are merged one level deep, so
-`obsWebSocket: { enabled: true, password: "…" }` keeps the other OBS fields):
+`config.test.js` next to them. It is written like `config.override.js` (Setup → Your overrides) and loaded
+right after it, so it wins over both your settings and your overrides:
 
 ```js
-((over) => {
-  const cfg = (window.FAELYN_WIDGET_CONFIG = window.FAELYN_WIDGET_CONFIG || {});
-  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
-  for (const k of Object.keys(over)) cfg[k] = isObj(over[k]) && isObj(cfg[k]) ? Object.assign({}, cfg[k], over[k]) : over[k];
-})({
+FAELYN_WIDGET_OVERRIDE({
   obsWebSocket: { enabled: true, password: "my-test-password" },
 });
 ```
@@ -869,6 +870,31 @@ The settings are split into three files, each opened with any text editor (Notep
 For a first run, only `channel` and the login lines in `config.connection.js` are needed. `checkmark` / `strikethrough`
 are each `true` or `false`, both on by default. Changing a setting in a settings file
 overrides what mods switched live.
+
+### Your overrides (optional)
+
+Instead of editing the three files, put only the settings you change in your own `config.override.js`, next to
+them. It is loaded after the three files by the overlay, the control panel and the playground, and any setting
+from them can go there:
+
+```js
+FAELYN_WIDGET_OVERRIDE({
+  channel: "yourchannel",
+  clientId: "…",
+  refreshToken: "…",
+  obsWebSocket: { enabled: true, password: "…" },
+  languages: ["fr"],
+  title: "Study with me",
+  colors: { background: "#1b2a3a" },
+});
+```
+
+- Objects are merged one level deep: `obsWebSocket: { password: "…" }` or `colors: { background: "…" }` keeps
+  the other fields of the file; anything else (texts, numbers, lists) replaces the file's value.
+- The file is never in a release zip, so updating never overwrites it (Releases → Updating).
+- It holds whatever you put in it: with the login lines or the OBS password, **never show it on stream**, as
+  `config.connection.js`.
+- Without it, the browser console shows one harmless "file not found" line for it.
 
 ### 5. Add to OBS
 

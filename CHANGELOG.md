@@ -3,6 +3,16 @@
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. A minor version adds
 features, a patch fixes things; a major version may need you to change your settings files.
 
+## 2.5.0 — 2026-12-17
+
+**Settings**
+- Optional `config.override.js`, your own file next to the three settings files: put only the settings you change
+  in `FAELYN_WIDGET_OVERRIDE({ ... })` and they apply over `config.connection.js`, `config.features.js` and
+  `config.appearance.js` (objects merged one level deep). It is never in a release zip, so with all your settings
+  there, updating is just unzipping the new version. See README → Setup → Your overrides.
+- `config.test.js` now uses the same `FAELYN_WIDGET_OVERRIDE({ ... })` form and is applied after
+  `config.override.js` (the older self-contained form still works).
+
 ## 2.4.0 — 2026-12-15
 
 **Windows**

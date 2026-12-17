@@ -4,5 +4,6 @@
 .DS_Store
 Thumbs.db
 
-# Local test overrides (never committed, never in a release)
+# Your own overrides and local test overrides (never committed, never in a release)
+config.override.js
 config.test.js
